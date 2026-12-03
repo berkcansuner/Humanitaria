@@ -114,3 +114,13 @@ def test_tables_are_closed_to_supabase_api_roles(pg):
         rls = dict(conn.execute(text(
             "SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('chunks','documents')")).all())
     assert rls == {"chunks": True, "documents": True}
+
+
+def test_fetch_document_chunks_returns_each_document_in_chunk_order(pg):
+    from ingestion.store import get_store
+    from rag.retriever import fetch_document_chunks
+    chunks = [_chunk("a", i, f"a part {i}") for i in (10, 0, 2, 1)] + [_chunk("b", 0, "b part 0")]
+    get_store().upsert_chunks(chunks, [[1, 0, 0]] * len(chunks))
+    assert fetch_document_chunks(["a", "missing"]) == {
+        "a": ["a part 0", "a part 1", "a part 2", "a part 10"]}
+    assert fetch_document_chunks([]) == {}

@@ -22,7 +22,7 @@ from config import get_settings
 from rag.embeddings import get_embeddings
 from rag.retriever import (
     build_retriever, apply_date_filter, dedupe_by_document,
-    rerank_by_relevance,
+    fetch_document_chunks, rerank_by_relevance,
 )
 
 logger = logging.getLogger(__name__)
@@ -322,6 +322,65 @@ def _rank_for_report(docs: List[Document], date_from: Optional[str], date_to: Op
     return [docs[i] for i in (picked + skipped)[:top_k]]
 
 
+# The search matches one chunk per document; the report then reads the document whole.
+# Eval 2026-12-04: with the matched chunk alone a report saw 35-45% of the indexed text
+# of the documents it cited (the Sudan MSNA's key findings were in chunks it never read).
+# 90% of indexed reports are shorter than this many characters.
+_DOC_TEXT_LIMIT = 6000
+_MIN_OVERLAP, _MAX_OVERLAP = 20, 400   # the chunker repeats up to CHUNK_OVERLAP characters
+_GAP = "\n\n[...]\n\n"
+
+
+def _overlap(a: str, b: str) -> int:
+    """Length of the text that ends *a* and begins *b* (the chunker's overlap)."""
+    for k in range(min(len(a), len(b), _MAX_OVERLAP), _MIN_OVERLAP - 1, -1):
+        if a.endswith(b[:k]):
+            return k
+    return 0
+
+
+def _join_chunks(chunks: List[str], matched: str, limit: int) -> str:
+    """A document's chunks as one text, in document order, the chunker's overlap written
+    once. Past *limit* characters: the matched chunk, then chunks from the opening
+    while they fit; what is left out is marked."""
+    keep = {chunks.index(matched)} if matched in chunks else set()
+    used = sum(len(chunks[i]) for i in keep)
+    for i, chunk in enumerate(chunks):
+        if i in keep:
+            continue
+        if used + len(chunk) > limit:
+            break
+        keep.add(i)
+        used += len(chunk)
+    out, last = "", None
+    for i in sorted(keep):
+        if last is None:
+            out = chunks[i]
+        elif i == last + 1:
+            k = _overlap(chunks[last], chunks[i])
+            out += chunks[i][k:] if k else "\n\n" + chunks[i]
+        else:
+            out += _GAP + chunks[i]
+        last = i
+    return out
+
+
+def _with_document_text(docs: List[Document]) -> List[Document]:
+    """The same documents, each carrying its full indexed text instead of the matched
+    chunk. A failed fetch leaves the matched chunks."""
+    try:
+        chunks = fetch_document_chunks([d.metadata["doc_id"] for d in docs if d.metadata.get("doc_id")])
+    except Exception as e:
+        logger.warning("Could not fetch full document text, keeping matched chunks: %s", e)
+        return docs
+    out = []
+    for d in docs:
+        parts = chunks.get(d.metadata.get("doc_id") or "")
+        out.append(Document(page_content=_join_chunks(parts, d.page_content, _DOC_TEXT_LIMIT),
+                            metadata=d.metadata) if parts else d)
+    return out
+
+
 async def retrieve_for_report(country: str, theme: Optional[str],
                               date_from: Optional[str], date_to: Optional[str],
                               top_k: Optional[int] = None,
@@ -331,7 +390,8 @@ async def retrieve_for_report(country: str, theme: Optional[str],
     Wider than chat retrieval (REPORT_TOP_K): the dense pool under the country (+
     optional theme) and date filters → English preference → date filter → one chunk
     per document, near-duplicates collapsed → relevance rerank of every document →
-    ranking by relevance, recency and originator source (_rank_for_report) → top-k.
+    ranking by relevance, recency and originator source (_rank_for_report) → top-k,
+    each with its full indexed text (_with_document_text).
     indicator_monitoring reports draw a wider set (a table of indicators needs broader
     source coverage than a narrative summary) unless the caller pins an explicit top_k.
     """
@@ -350,7 +410,8 @@ async def retrieve_for_report(country: str, theme: Optional[str],
     docs = _cap_keeping_newest_originators(_collapse_near_duplicates(dedupe_by_document(docs)),
                                            _RERANK_MAX_DOCS)
     docs = await anyio.to_thread.run_sync(rerank_by_relevance, query, docs, len(docs))  # blocking Pinecone call
-    return _rank_for_report(docs, date_from, date_to, top_k)
+    docs = _rank_for_report(docs, date_from, date_to, top_k)
+    return await anyio.to_thread.run_sync(_with_document_text, docs)   # blocking database call
 
 
 def report_title(country: str, theme: Optional[str], date_from: Optional[str],

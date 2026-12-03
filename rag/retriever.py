@@ -195,6 +195,20 @@ def _get_pinecone_client() -> Pinecone:
     return Pinecone(api_key=get_settings().PINECONE_API_KEY)
 
 
+def fetch_document_chunks(doc_ids: List[str]) -> Dict[str, List[str]]:
+    """Every indexed chunk of the given documents, in document order (chunk ids are
+    '<doc_id>_<position>')."""
+    if not doc_ids:
+        return {}
+    with connect() as conn:
+        rows = conn.execute(text("SELECT doc_id, id, content FROM chunks WHERE doc_id = ANY(:ids)"),
+                            {"ids": list(doc_ids)}).fetchall()
+    out: Dict[str, List[str]] = {}
+    for r in sorted(rows, key=lambda r: (r.doc_id, int(r.id.rsplit("_", 1)[1]))):
+        out.setdefault(r.doc_id, []).append(r.content)
+    return out
+
+
 def dedupe_by_document(docs: List[Document]) -> List[Document]:
     """Keep only the highest-ranked chunk per source document.
 
