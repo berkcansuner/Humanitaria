@@ -287,3 +287,13 @@ def test_the_indicator_table_goes_through_the_core_indicator_groups():
     for group in ("people in need", "funding", "displacement", "nutrition", "outbreak", "people reached"):
         assert group in low, group
     assert "may be in the document's title" in low
+
+
+def test_a_sector_report_keeps_the_indicator_table_to_its_sector():
+    # With the groups alone a Yemen Health table grew to 68 rows, school closures and
+    # food assistance among them; the same packet in Turkish gave 34.
+    from rag.chain import _INDICATOR_SYSTEM_PROMPT
+    low = _INDICATOR_SYSTEM_PROMPT.lower()
+    assert "keep the table to that sector's indicators" in low
+    assert "leave other sectors' figures out" in low
+    assert "an all-sectors report covers every group" in low
