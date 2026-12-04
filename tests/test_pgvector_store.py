@@ -142,3 +142,19 @@ def test_count_documents_by_theme_counts_each_document_once_per_theme(pg):
     counts = retriever.count_documents_by_theme(
         {"country": "Sudan", "doctype": "report", "date": {"$gte": "2024-01-01"}})
     assert counts == {"Health": 2, "Education": 1}
+
+
+def test_count_documents_by_country_counts_reports_in_the_period(pg):
+    from ingestion.store import get_store
+    from rag import retriever
+    get_store().upsert_chunks([
+        _chunk("a", 0, "a0", country="Sudan"), _chunk("a", 1, "a1", country="Sudan"),
+        _chunk("b", 0, "b0", country="Sudan"),
+        _chunk("old", 0, "c", country="Sudan", date="2023-01-01", date_ts=20230101),
+        _chunk("dis", 0, "d", country="Sudan", doctype="disaster"),
+        _chunk("cyp", 0, "e", country="Cyprus"),
+        _chunk("none", 0, "f"),
+    ], [[1, 0, 0]] * 7)
+    counts = retriever.count_documents_by_country(
+        {"doctype": "report", "date": {"$gte": "2024-01-01"}})
+    assert counts == {"Sudan": 2, "Cyprus": 1}

@@ -185,3 +185,11 @@ class TestSectorCounts:
                    return_value={"Health": 7}) as counted:
             assert sector_counts("Sudan", "2026-09-04", "2026-12-04") == {"Health": 7}
         counted.assert_called_once_with(_build_filters("Sudan", None, "2026-09-04", "2026-12-04"))
+
+    def test_countries_are_counted_over_reports_in_the_period_alone(self):
+        from rag.report_service import country_counts
+        with patch("rag.report_service.count_documents_by_country",
+                   return_value={"Sudan": 244}) as counted:
+            assert country_counts("2026-09-04", "2026-12-04") == {"Sudan": 244}
+        counted.assert_called_once_with(
+            {"doctype": "report", "date": {"$gte": "2026-09-04", "$lte": "2026-12-04"}})

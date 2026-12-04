@@ -224,6 +224,15 @@ def count_documents_by_theme(filters: Optional[Dict[str, Any]]) -> Dict[str, int
         return {r.th: r.n for r in conn.execute(sql, params)}
 
 
+def count_documents_by_country(filters: Optional[Dict[str, Any]]) -> Dict[str, int]:
+    """Documents under *filters* per country, by the name the index holds."""
+    clauses, params = build_sql_filter(filters)
+    where = " AND ".join([*clauses, "country <> ''"])
+    sql = text(f"SELECT country, count(DISTINCT doc_id) AS n FROM chunks WHERE {where} GROUP BY country")
+    with connect() as conn:
+        return {r.country: r.n for r in conn.execute(sql, params)}
+
+
 def dedupe_by_document(docs: List[Document]) -> List[Document]:
     """Keep only the highest-ranked chunk per source document.
 

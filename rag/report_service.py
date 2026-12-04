@@ -22,7 +22,8 @@ from langdetect import DetectorFactory, detect
 from config import get_settings
 from rag.embeddings import get_embeddings
 from rag.retriever import (
-    build_retriever, apply_date_filter, count_documents_by_theme, dedupe_by_document,
+    build_retriever, apply_date_filter, count_documents_by_country, count_documents_by_theme,
+    dedupe_by_document,
     fetch_document_chunks, rerank_by_relevance,
 )
 
@@ -243,6 +244,15 @@ def sector_counts(country: str, date_from: Optional[str], date_to: Optional[str]
     (the same country, doctype and date filters as retrieve_for_report). The form
     uses it to leave out sectors with too few reports to write from."""
     return count_documents_by_theme(_build_filters(country, None, date_from, date_to))
+
+
+def country_counts(date_from: Optional[str], date_to: Optional[str]) -> dict:
+    """Reports per country in a period (the doctype and date filters of
+    retrieve_for_report, with no country). The form uses it to leave out countries
+    with too few reports to write from."""
+    filters = _build_filters("", None, date_from, date_to)
+    del filters["country"]
+    return count_documents_by_country(filters)
 
 
 # Report retrieval (eval 2026-11-16, 6 countries × situation/indicator, May–Nov 2026):

@@ -419,6 +419,24 @@ class TestReportEndpoints:
                 assert r.status_code == 422, bad
         counted.assert_not_called()
 
+    def test_country_counts_for_a_period(self):
+        with patch("api.routes.reports.country_counts",
+                   return_value={"Sudan": 244, "Cyprus": 2}) as counted:
+            r = _client().get("/reports/country-counts", params={
+                "date_from": "2026-09-04", "date_to": "2026-12-04"})
+        assert r.status_code == 200
+        assert r.json() == {"counts": {"Sudan": 244, "Cyprus": 2}}
+        counted.assert_called_once_with("2026-09-04", "2026-12-04")
+
+    def test_country_counts_unavailable_is_null_and_a_bad_date_is_refused(self):
+        with patch("api.routes.reports.country_counts", side_effect=RuntimeError("no chunks")):
+            r = _client().get("/reports/country-counts")
+        assert r.status_code == 200 and r.json() == {"counts": None}
+        with patch("api.routes.reports.country_counts", return_value={}) as counted:
+            assert _client().get("/reports/country-counts",
+                                 params={"date_to": "2026-02-30"}).status_code == 422
+        counted.assert_not_called()
+
     def test_stream_error_logs_traceback(self, caplog):
         # The client only sees a generic error event, so the log must keep the stack.
         with patch("api.routes.reports.retrieve_for_report",
