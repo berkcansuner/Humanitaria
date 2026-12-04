@@ -15,9 +15,14 @@ quiet period can take up to a minute while the server wakes up)
   country, sector and dates are picked out of the question and used as search filters.
 - **M&E reports.** Pick a country, sector, period and language, then choose one of three
   report types: situation, indicator monitoring or needs assessment. Reports use the same
-  citations, are saved to your account and export to PDF.
+  citations, are saved to your account and export to PDF. The form offers only the
+  countries and sectors that have at least five reports in the chosen period, so a report
+  always has material to draw on.
 - **A rolling 12-month index.** A scheduled GitHub Actions workflow triggers an incremental
-  ingest of new ReliefWeb reports, and reports older than a year are pruned.
+  ingest of new ReliefWeb reports. Reports older than a year are pruned, and each country
+  keeps its newest 1,400.
+- **English and Turkish interface.** Everything the app says, country and sector names
+  included, is available in both languages. A report's own language is chosen separately.
 - **Accounts.** Email and password or Google sign-in. Deleting an account removes its
   conversations and reports.
 
@@ -115,9 +120,13 @@ A 20-pass security review was part of the work. The summary is in
   other (nDCG@5 0.835-0.842); the set is too easy to separate them.
 - **Free-tier hosting.** The Render instance sleeps when idle, so the first request can be
   slow. The Supabase database is capped at 500 MB, which is why the index keeps only 12
-  months of reports and caps how many it keeps per country.
+  months of reports and caps how many it keeps per country. Past that size the database
+  would turn read-only, so an ingest does not start once it reaches 460 MB, and the admin
+  panel shows the size.
 - **ReliefWeb only, text only.** Report bodies are indexed. PDF attachments are skipped by
-  default. Images and infographics are searchable only by their title and description.
+  default, so reports with no body text are left out: in December 2026 that was about a
+  quarter of the year's reports, mostly infographics and maps. Global reports that
+  ReliefWeb files under "World" are kept only for the latest months.
 - **Embedding task type.** Embeddings go through Gemini's OpenAI-compatible endpoint, which
   has no separate query and document modes. This is a small quality trade-off.
 - **Silver labels.** The retrieval evaluation set is labelled by an LLM, not by people, so
