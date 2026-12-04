@@ -314,6 +314,10 @@ def test_every_report_prompt_carries_the_second_round_of_faithfulness_rules():
         assert "says exactly that about exactly that item" in low, report_type
         assert "do no arithmetic of your own" in low, report_type
         assert "regional or multi-country document's general statements" in low, report_type
+        # The first check of these rules: a Burkina report still wrote an eight-country
+        # review's remarks without saying so, and tables copied '8034', '22 800', '4M'.
+        assert "say what it covers" in low, report_type
+        assert "their grouping and unit words follow the report's language" in low, report_type
 
 
 def test_the_indicator_table_has_a_ceiling_and_says_what_stays():
@@ -326,3 +330,4 @@ def test_the_indicator_table_has_a_ceiling_and_says_what_stays():
     assert "is incomplete" not in low
     assert "a cumulative value is dated by its span" in low
     assert "followed by '(published)'" in low
+    assert "a press release's dateline is a publication date" in low
