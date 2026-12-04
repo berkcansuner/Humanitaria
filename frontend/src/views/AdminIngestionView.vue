@@ -203,17 +203,14 @@
                 </table>
               </div>
 
-              <div v-if="docPageCount > 1" class="doc-pager">
-                <button class="pager-btn" :disabled="docOffset === 0" @click="prevPage">
-                  {{ t('admin.pager.prev') }}
-                </button>
-                <span class="pager-info">{{
-                  t('admin.pager.page', { page: docPage, total: docPageCount })
-                }}</span>
-                <button class="pager-btn" :disabled="docPage >= docPageCount" @click="nextPage">
-                  {{ t('admin.pager.next') }}
-                </button>
-              </div>
+              <ListPager
+                v-if="docTotal > PAGE_SIZES[0]"
+                :page="docPage"
+                :page-count="docPageCount"
+                :page-size="docLimit"
+                @update:page="goToPage"
+                @update:page-size="setPageSize"
+              />
             </template>
           </section>
         </template>
@@ -230,6 +227,8 @@ import { useI18n } from 'vue-i18n'
 import { RefreshCw } from 'lucide-vue-next'
 import AppTopbar from '../components/AppTopbar.vue'
 import AdminUsersPanel from '../components/AdminUsersPanel.vue'
+import ListPager from '../components/ListPager.vue'
+import { PAGE_SIZES } from '../utils/pageWindow.js'
 import { getIngestStatus, triggerIngest, getIngestDocuments } from '../utils/adminApi.js'
 import { isoDate, isoDateTime } from '../utils/isoDate.js'
 import { errorMessage } from '../utils/errorMessage.js'
@@ -361,15 +360,15 @@ function onSearchInput() {
   }, 300)
 }
 
-function nextPage() {
-  if (docPage.value >= docPageCount.value) return
-  docOffset.value += docLimit.value
+function goToPage(page) {
+  docOffset.value = (page - 1) * docLimit.value
   fetchDocuments()
 }
 
-function prevPage() {
-  if (docOffset.value === 0) return
-  docOffset.value = Math.max(0, docOffset.value - docLimit.value)
+// A new page size keeps the row that was first on screen in the page shown.
+function setPageSize(size) {
+  docOffset.value = Math.floor(docOffset.value / size) * size
+  docLimit.value = size
   fetchDocuments()
 }
 
@@ -757,37 +756,6 @@ onUnmounted(() => {
 
 .doc-title a:hover {
   text-decoration: underline;
-}
-
-.doc-pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.pager-info {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.pager-btn {
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-text);
-  background-color: var(--color-surface-container-high);
-  border: none;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-}
-
-.pager-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 @media (max-width: 640px) {
