@@ -146,7 +146,7 @@ async def _generate(country: str, theme: str | None, language: str, date_from: s
     docs = await retrieve_for_report(country, theme, date_from, date_to, report_type=report_type)
     if not docs:
         raise SystemExit("No documents retrieved; nothing generated.")
-    context, source_dicts = _build_context_and_sources(docs)
+    context, source_dicts = _build_context_and_sources(docs, titles=True)
     for s in source_dicts:
         logger.info("[%d] %s | %s | %s", s["index"], s.get("date"), s.get("source"), s["title"])
     if dry_run:

@@ -39,18 +39,27 @@ def _source_label(doc) -> str:
     return f"Source: {source}\n" if source else ""
 
 
-def _build_context_and_sources(docs):
+def _title_label(doc) -> str:
+    """'Title: <document title>' line for a report context entry; empty when unknown."""
+    title = doc.metadata.get("title")
+    return f"Title: {title}\n" if title else ""
+
+
+def _build_context_and_sources(docs, titles: bool = False):
     """Number displayable docs [1..M] for the prompt and build matching source dicts.
 
     Only displayable docs (see _is_displayable_source) are numbered, so every
     inline [n] the model can cite maps to a source the client renders as a
     clickable chip. Falls back to the raw docs only if filtering would leave no
     context at all (rare: a query that matched nothing but index artefacts).
+    With *titles* (reports) each entry also names its document: the title often
+    carries the period the figures refer to.
     """
     displayable = [d for d in docs if _is_displayable_source(d)]
     docs = displayable or docs
     context = "\n\n---\n\n".join(
-        f"[{i}] ({doc.metadata.get('date') or 'tarih yok'}) {_source_label(doc)}{doc.page_content}"
+        f"[{i}] ({doc.metadata.get('date') or 'tarih yok'}) {_source_label(doc)}"
+        f"{_title_label(doc) if titles else ''}{doc.page_content}"
         for i, doc in enumerate(docs, 1)
     )
     sources = [

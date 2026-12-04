@@ -201,7 +201,7 @@ async def report_stream(request: Request, req: ReportRequest, user: dict = Depen
                 yield ServerSentEvent(event="done", data="{}")
                 return
 
-            context, source_dicts = _build_context_and_sources(docs)
+            context, source_dicts = _build_context_and_sources(docs, titles=True)
             yield _reading_event(docs, source_dicts)
             directive = build_report_directive(
                 req.country, req.theme, req.date_from, req.date_to, len(docs), req.language,
