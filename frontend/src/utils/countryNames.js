@@ -2,11 +2,15 @@ import tr from '../locales/countries.tr.json'
 
 // Country names arrive as ReliefWeb writes them, in English ("Syrian Arab
 // Republic"), and that spelling is what the server filters on. The interface shows
-// them in its own language; the English name stays the value that is sent.
-const NAMES = { tr }
+// them in its own language; ReliefWeb's name stays the value that is sent.
+// English keeps ReliefWeb's names but for the ones written out here.
+const NAMES = {
+  tr,
+  en: { 'occupied Palestinian territory': 'Palestine' },
+}
 
-/** A country's name in the interface language; a name with no translation, and
- * every name in English, is shown as it is. */
+/** A country's name in the interface language; a name the language has no entry
+ * for is shown as ReliefWeb writes it. */
 export function countryLabel(name, locale) {
   const names = NAMES[locale]
   return (names && names[name]) || name

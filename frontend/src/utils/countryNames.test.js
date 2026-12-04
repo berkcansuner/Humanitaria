@@ -16,6 +16,11 @@ describe('countryLabel', () => {
     expect(countryLabel('Syrian Arab Republic', 'en')).toBe('Syrian Arab Republic')
   })
 
+  it('writes Palestine in English and Filistin in Turkish', () => {
+    expect(countryLabel('occupied Palestinian territory', 'en')).toBe('Palestine')
+    expect(countryLabel('occupied Palestinian territory', 'tr')).toBe('Filistin')
+  })
+
   it('shows a country it has no Turkish name for as it is', () => {
     expect(countryLabel('Atlantis', 'tr')).toBe('Atlantis')
     expect(countryLabel('', 'tr')).toBe('')
@@ -43,6 +48,16 @@ describe('sortCountries', () => {
       'Şili',
       'Türkiye',
       'Uganda',
+    ])
+  })
+
+  it('puts Palestine among the P names in English', () => {
+    const given = ['Oman', 'occupied Palestinian territory', 'Pakistan', 'Panama']
+    expect(sortCountries(given, 'en')).toEqual([
+      'Oman',
+      'Pakistan',
+      'occupied Palestinian territory',
+      'Panama',
     ])
   })
 
