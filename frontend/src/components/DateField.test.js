@@ -71,15 +71,166 @@ describe('DateField', () => {
     expect(textInput().getAttribute('aria-invalid')).toBeNull()
   })
 
-  it('takes a day chosen in the calendar', async () => {
-    value.value = '2026-08-25'
-    mount()
-    const native = host.querySelector('.date-native')
-    native.value = '2026-10-03'
-    native.dispatchEvent(new Event('change'))
-    await nextTick()
-    expect(value.value).toBe('2026-10-03')
-    expect(textInput().value).toBe('03.10.2026')
+  describe('the calendar', () => {
+    const pick = () => host.querySelector('.date-pick')
+    const calendar = () => host.querySelector('.cal')
+    const day = (iso) => host.querySelector(`.cal-day[data-day="${iso}"]`)
+    const title = () => host.querySelector('.cal-title').textContent
+    const [prev, next] = [0, 1].map((i) => () => host.querySelectorAll('.cal-nav')[i])
+    async function open() {
+      pick().click()
+      await nextTick()
+      await nextTick()
+    }
+    async function press(key, options = {}) {
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }),
+      )
+      await nextTick()
+      await nextTick()
+    }
+
+    it('opens on the month of the chosen day, with the keyboard on that day', async () => {
+      value.value = '2026-08-25'
+      mount()
+      expect(calendar()).toBeNull()
+      expect(pick().getAttribute('aria-expanded')).toBe('false')
+      await open()
+      expect(pick().getAttribute('aria-expanded')).toBe('true')
+      expect(calendar().getAttribute('role')).toBe('dialog')
+      expect(title()).toBe('August 2026')
+      expect(day('2026-08-25').getAttribute('aria-pressed')).toBe('true')
+      expect(document.activeElement).toBe(day('2026-08-25'))
+      expect(host.querySelectorAll('.cal-day')).toHaveLength(31)
+      // Monday first, and every day says its whole date to a screen reader.
+      expect([...host.querySelectorAll('.cal-grid th')].map((th) => th.textContent)).toEqual([
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+        'Sat',
+        'Sun',
+      ])
+      expect(day('2026-08-25').getAttribute('aria-label')).toMatch(/^Tuesday,? 25 August 2026$/)
+    })
+
+    it('takes a clicked day, closes and hands focus back to its button', async () => {
+      value.value = '2026-08-25'
+      mount()
+      await open()
+      day('2026-08-03').click()
+      await nextTick()
+      await nextTick()
+      expect(value.value).toBe('2026-08-03')
+      expect(textInput().value).toBe('03.08.2026')
+      expect(calendar()).toBeNull()
+      expect(document.activeElement).toBe(pick())
+    })
+
+    it('moves by day, week and month from the keyboard and chooses with Enter', async () => {
+      value.value = '2026-08-25'
+      mount()
+      await open()
+      await press('ArrowRight')
+      expect(document.activeElement).toBe(day('2026-08-26'))
+      await press('ArrowDown')
+      expect(document.activeElement).toBe(day('2026-09-02'))
+      expect(title()).toBe('September 2026')
+      await press('Home')
+      expect(document.activeElement).toBe(day('2026-08-31'))
+      await press('End')
+      expect(document.activeElement).toBe(day('2026-09-06'))
+      await press('PageUp')
+      expect(document.activeElement).toBe(day('2026-08-06'))
+      await press('ArrowUp')
+      expect(document.activeElement).toBe(day('2026-07-30'))
+      document.activeElement.click() // Enter and Space click a focused button
+      await nextTick()
+      expect(value.value).toBe('2026-07-30')
+    })
+
+    it('closes on Escape without changing the day', async () => {
+      value.value = '2026-08-25'
+      mount()
+      await open()
+      await press('ArrowRight')
+      await press('Escape')
+      expect(calendar()).toBeNull()
+      expect(value.value).toBe('2026-08-25')
+      expect(document.activeElement).toBe(pick())
+    })
+
+    it('keeps Tab inside: the two arrows, then the day the keyboard is on', async () => {
+      value.value = '2026-08-25'
+      mount()
+      await open()
+      await press('Tab')
+      expect(document.activeElement).toBe(prev())
+      await press('Tab')
+      expect(document.activeElement).toBe(next())
+      await press('Tab')
+      expect(document.activeElement).toBe(day('2026-08-25'))
+      await press('Tab', { shiftKey: true })
+      expect(document.activeElement).toBe(next())
+    })
+
+    it('stays inside its bounds: days past them are off, and so are the months', async () => {
+      value.value = '2026-11-20'
+      mount({ min: '2026-10-28', max: '2026-11-26' })
+      await open()
+      expect(day('2026-11-26').disabled).toBe(false)
+      expect(day('2026-11-27').disabled).toBe(true)
+      expect(next().disabled).toBe(true)
+      expect(prev().disabled).toBe(false)
+      await press('PageDown')
+      expect(document.activeElement).toBe(day('2026-11-26'))
+      prev().focus()
+      prev().click()
+      await nextTick()
+      await nextTick()
+      expect(title()).toBe('October 2026')
+      expect(day('2026-10-27').disabled).toBe(true)
+      // The step turned its own arrow off, so the keyboard lands on a day.
+      expect(prev().disabled).toBe(true)
+      expect(document.activeElement).toBe(day('2026-10-28'))
+    })
+
+    it('opens on the latest day allowed when today is past it and no day is set', async () => {
+      value.value = ''
+      mount({ min: '2020-01-01', max: '2020-03-15' })
+      await open()
+      expect(title()).toBe('March 2020')
+      expect(document.activeElement).toBe(day('2020-03-15'))
+    })
+
+    it('closes on a press outside, and on a second press of its button', async () => {
+      value.value = '2026-08-25'
+      mount()
+      await open()
+      calendar().dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      await nextTick()
+      expect(calendar()).not.toBeNull()
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      await nextTick()
+      expect(calendar()).toBeNull()
+      await open()
+      pick().click()
+      await nextTick()
+      expect(calendar()).toBeNull()
+    })
+
+    it('names the month, the weekdays and the days in Turkish', async () => {
+      value.value = '2026-08-25'
+      setLocale('tr')
+      mount()
+      await open()
+      expect(title()).toBe('Ağustos 2026')
+      expect(host.querySelector('.cal-grid th').textContent).toBe('Pzt')
+      expect(day('2026-08-25').getAttribute('aria-label')).toBe('25 Ağustos 2026 Salı')
+      expect(prev().getAttribute('aria-label')).toBe('Önceki ay')
+      expect(next().getAttribute('aria-label')).toBe('Sonraki ay')
+    })
   })
 
   it('names its placeholder and calendar button in the interface language', async () => {

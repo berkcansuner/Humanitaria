@@ -18,7 +18,9 @@
   },
   "dateField": {
     "placeholder": "dd.mm.yyyy",
-    "choose": "Choose a date from the calendar"
+    "choose": "Choose a date from the calendar",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "lang": {
     "buttonLabel": "{code} – Language: {name}",
