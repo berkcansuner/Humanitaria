@@ -1021,14 +1021,14 @@ watch(locale, () => decorateCodeBlocks(messagesContainer.value), { flush: 'post'
   border: 1px solid var(--color-border-strong);
   border-radius: 28px;
   background-color: var(--color-surface);
-  transition:
-    border-color 0.18s,
-    box-shadow 0.18s;
+  transition: border-color 0.18s;
 }
 
+/* Focus is the border turning Brand Teal, with no ring around it: the composer
+   fills its column to the edges, so a ring was cut off on three sides and read
+   as a stray glow, and the field is in focus for most of a conversation. */
 .input-area:focus-within {
   border-color: var(--color-accent);
-  box-shadow: var(--focus-ring);
 }
 
 .chat-input {
@@ -1049,8 +1049,8 @@ watch(locale, () => decorateCodeBlocks(messagesContainer.value), { flush: 'post'
   overflow-y: auto;
 }
 
-/* The whole composer shows focus (.input-area:focus-within); the global
-   text-field ring (style.css) on the textarea inside it would double it. */
+/* The whole composer shows focus (.input-area:focus-within); the textarea inside
+   it draws none of the global text-field ring (style.css). */
 .chat-input:focus-visible {
   box-shadow: none;
 }
