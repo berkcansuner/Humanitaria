@@ -10,9 +10,10 @@ import logging
 
 import anyio
 import re
+import unicodedata
 from collections import defaultdict
 from datetime import date
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import numpy as np
 from langchain_core.documents import Document
@@ -22,7 +23,7 @@ from config import get_settings
 from rag.embeddings import get_embeddings
 from rag.retriever import (
     build_retriever, apply_date_filter, dedupe_by_document,
-    rerank_by_relevance,
+    fetch_document_chunks, rerank_by_relevance,
 )
 
 logger = logging.getLogger(__name__)
@@ -254,6 +255,17 @@ _REPORT_POOL_CHUNKS = 256      # dense chunks under the filters; all their docum
 _RERANK_MAX_DOCS = 100         # documents per rerank request
 _W_RELEVANCE, _W_RECENCY, _W_ORIGINATOR = 0.6, 0.2, 0.2
 _PER_SOURCE_CAP = 2
+# A report on one sector leans on that sector's lead agencies, so it takes more from
+# each (eval 2026-12-04: at two per organisation Yemen Health left out WHO's funding-gap
+# release, Haiti Protection OCHA's response dashboard). Widening the cap for all-sector
+# reports instead let regional round-ups crowd a Myanmar report, so those keep two.
+_SECTOR_PER_SOURCE_CAP = 4
+_PER_SERIES_CAP = 2            # issues of one periodical (sitrep #14, #13, ...)
+_SERIES_WORDS = 5
+_MONTH_NAMES = re.compile(
+    r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december"
+    r"|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
+    r"|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b")
 # Organisations that produce the figures humanitarian reports rely on.
 ORIGINATORS = frozenset({
     "UN Office for the Coordination of Humanitarian Affairs", "International Organization for Migration",
@@ -287,10 +299,20 @@ def _cap_keeping_newest_originators(docs: List[Document], limit: int) -> List[Do
     return [d for i, d in enumerate(docs) if i in keep]
 
 
+def _series(doc: Document) -> Optional[Tuple[str, Tuple[str, ...]]]:
+    """What makes two documents issues of one periodical: the same organisation and a
+    title that opens with the same words once numbers and month names are dropped
+    ('WFP Sudan Country Brief - November 2026' / '... - October 2026'). None without a title."""
+    title = unicodedata.normalize("NFKD", (doc.metadata.get("title") or "").lower())
+    words = re.findall(r"[a-z]+", _MONTH_NAMES.sub(" ", "".join(c for c in title if not unicodedata.combining(c))))
+    return (doc.metadata.get("source") or "", tuple(words[:_SERIES_WORDS])) if words else None
+
+
 def _rank_for_report(docs: List[Document], date_from: Optional[str], date_to: Optional[str],
-                     top_k: int) -> List[Document]:
+                     top_k: int, per_source: int = _PER_SOURCE_CAP) -> List[Document]:
     """Order reranked documents by relevance, recency within the report window and
-    originator source; at most _PER_SOURCE_CAP per organisation while others remain."""
+    originator source; at most *per_source* per organisation and _PER_SERIES_CAP issues
+    of one periodical while others remain."""
     dates = [_doc_date(d) for d in docs]
     known = [d for d in dates if d]
     start = date.fromisoformat(date_from) if date_from else (min(known) if known else date.today())
@@ -311,15 +333,75 @@ def _rank_for_report(docs: List[Document], date_from: Optional[str], date_to: Op
                 + _W_ORIGINATOR * (d.metadata.get("source") in ORIGINATORS))
 
     order = sorted(range(len(docs)), key=score, reverse=True)
-    picked, skipped, per_source = [], [], defaultdict(int)
+    picked, skipped, taken = [], [], defaultdict(int)
     for i in order:
-        source = docs[i].metadata.get("source")
-        if per_source[source] < _PER_SOURCE_CAP:
-            per_source[source] += 1
+        source, series = docs[i].metadata.get("source"), _series(docs[i])
+        if taken[source] < per_source and (series is None or taken[series] < _PER_SERIES_CAP):
+            taken[source] += 1
+            taken[series] += 1
             picked.append(i)
         else:
             skipped.append(i)
     return [docs[i] for i in (picked + skipped)[:top_k]]
+
+
+# The search matches one chunk per document; the report then reads the document whole.
+# Eval 2026-12-04: with the matched chunk alone a report saw 35-45% of the indexed text
+# of the documents it cited (the Sudan MSNA's key findings were in chunks it never read).
+# 90% of indexed reports are shorter than this many characters.
+_DOC_TEXT_LIMIT = 6000
+_MIN_OVERLAP, _MAX_OVERLAP = 20, 400   # the chunker repeats up to CHUNK_OVERLAP characters
+_GAP = "\n\n[...]\n\n"
+
+
+def _overlap(a: str, b: str) -> int:
+    """Length of the text that ends *a* and begins *b* (the chunker's overlap)."""
+    for k in range(min(len(a), len(b), _MAX_OVERLAP), _MIN_OVERLAP - 1, -1):
+        if a.endswith(b[:k]):
+            return k
+    return 0
+
+
+def _join_chunks(chunks: List[str], matched: str, limit: int) -> str:
+    """A document's chunks as one text, in document order, the chunker's overlap written
+    once. Past *limit* characters: the matched chunk, then chunks from the opening
+    while they fit; what is left out is marked."""
+    keep = {chunks.index(matched)} if matched in chunks else set()
+    used = sum(len(chunks[i]) for i in keep)
+    for i, chunk in enumerate(chunks):
+        if i in keep:
+            continue
+        if used + len(chunk) > limit:
+            break
+        keep.add(i)
+        used += len(chunk)
+    out, last = "", None
+    for i in sorted(keep):
+        if last is None:
+            out = chunks[i]
+        elif i == last + 1:
+            k = _overlap(chunks[last], chunks[i])
+            out += chunks[i][k:] if k else "\n\n" + chunks[i]
+        else:
+            out += _GAP + chunks[i]
+        last = i
+    return out
+
+
+def _with_document_text(docs: List[Document]) -> List[Document]:
+    """The same documents, each carrying its full indexed text instead of the matched
+    chunk. A failed fetch leaves the matched chunks."""
+    try:
+        chunks = fetch_document_chunks([d.metadata["doc_id"] for d in docs if d.metadata.get("doc_id")])
+    except Exception as e:
+        logger.warning("Could not fetch full document text, keeping matched chunks: %s", e)
+        return docs
+    out = []
+    for d in docs:
+        parts = chunks.get(d.metadata.get("doc_id") or "")
+        out.append(Document(page_content=_join_chunks(parts, d.page_content, _DOC_TEXT_LIMIT),
+                            metadata=d.metadata) if parts else d)
+    return out
 
 
 async def retrieve_for_report(country: str, theme: Optional[str],
@@ -331,7 +413,8 @@ async def retrieve_for_report(country: str, theme: Optional[str],
     Wider than chat retrieval (REPORT_TOP_K): the dense pool under the country (+
     optional theme) and date filters → English preference → date filter → one chunk
     per document, near-duplicates collapsed → relevance rerank of every document →
-    ranking by relevance, recency and originator source (_rank_for_report) → top-k.
+    ranking by relevance, recency and originator source (_rank_for_report) → top-k,
+    each with its full indexed text (_with_document_text).
     indicator_monitoring reports draw a wider set (a table of indicators needs broader
     source coverage than a narrative summary) unless the caller pins an explicit top_k.
     """
@@ -350,7 +433,9 @@ async def retrieve_for_report(country: str, theme: Optional[str],
     docs = _cap_keeping_newest_originators(_collapse_near_duplicates(dedupe_by_document(docs)),
                                            _RERANK_MAX_DOCS)
     docs = await anyio.to_thread.run_sync(rerank_by_relevance, query, docs, len(docs))  # blocking Pinecone call
-    return _rank_for_report(docs, date_from, date_to, top_k)
+    docs = _rank_for_report(docs, date_from, date_to, top_k,
+                            per_source=_SECTOR_PER_SOURCE_CAP if theme else _PER_SOURCE_CAP)
+    return await anyio.to_thread.run_sync(_with_document_text, docs)   # blocking database call
 
 
 def report_title(country: str, theme: Optional[str], date_from: Optional[str],

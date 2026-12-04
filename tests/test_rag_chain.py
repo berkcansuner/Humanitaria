@@ -239,3 +239,61 @@ def test_indicator_prompt_cites_every_factual_paragraph():
     from rag.chain import _INDICATOR_SYSTEM_PROMPT
     assert ("Every paragraph that states facts carries at least one [n] citation, the Overview "
             "included") in _INDICATOR_SYSTEM_PROMPT
+
+
+# --- report evaluation of 2026-12-04 (18 reports judged claim by claim) -----------------
+
+def test_all_report_prompts_carry_the_faithfulness_rules():
+    # What the judged reports got wrong: a February-May national projection written as the
+    # present for three regions, a growing cumulative count called a rising rate, 'threatens'
+    # turned into 'has paralysed', one agency's reach read as the sector total, refugees'
+    # conditions in Bangladesh written into Myanmar, French-formatted values in an English table.
+    from rag.chain import _REPORT_PROMPTS
+    for report_type, prompt in _REPORT_PROMPTS.items():
+        low = prompt.lower()
+        assert "faithfulness" in low, report_type
+        assert "scope, period and owner" in low, report_type
+        assert "cumulative count" in low, report_type
+        assert "strength of wording" in low, report_type
+        assert "conventions of the report's language" in low, report_type
+        assert "no prediction of your own" in low, report_type
+        assert "title" in low, report_type
+
+
+def test_the_outlook_reports_only_what_the_documents_project():
+    # Four of six situation reports closed with uncited predictions of the model's own.
+    from rag.chain import _REPORT_SYSTEM_PROMPT
+    low = _REPORT_SYSTEM_PROMPT.lower()
+    assert "likely scenarios" not in low
+    assert "instead of predicting" in low
+    assert "the executive summary and the outlook included" in low
+
+
+def test_needs_recommendations_cite_the_gap_they_answer():
+    # One needs assessment gave four recommendations without a single citation.
+    from rag.chain import _NEEDS_ASSESSMENT_SYSTEM_PROMPT
+    low = _NEEDS_ASSESSMENT_SYSTEM_PROMPT.lower()
+    assert "the recommendations included" in low
+    assert "calls and asks the context documents themselves make" in low
+    assert "shares or rankings" in low
+
+
+def test_the_indicator_table_goes_through_the_core_indicator_groups():
+    # Tables held 9 to 18 rows; a Sudan table left out plan funding and WFP's total reach
+    # although both were in the context.
+    from rag.chain import _INDICATOR_SYSTEM_PROMPT
+    low = _INDICATOR_SYSTEM_PROMPT.lower()
+    assert "go through every context document" in low
+    for group in ("people in need", "funding", "displacement", "nutrition", "outbreak", "people reached"):
+        assert group in low, group
+    assert "may be in the document's title" in low
+
+
+def test_a_sector_report_keeps_the_indicator_table_to_its_sector():
+    # With the groups alone a Yemen Health table grew to 68 rows, school closures and
+    # food assistance among them; the same packet in Turkish gave 34.
+    from rag.chain import _INDICATOR_SYSTEM_PROMPT
+    low = _INDICATOR_SYSTEM_PROMPT.lower()
+    assert "keep the table to that sector's indicators" in low
+    assert "leave other sectors' figures out" in low
+    assert "an all-sectors report covers every group" in low

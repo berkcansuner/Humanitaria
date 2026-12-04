@@ -128,7 +128,7 @@ def generate(only: list[str], force: bool) -> None:
                 print(f"{sid} {rtype}: kept (exists)")
                 continue
             docs = [_json_to_doc(d) for d in packet["docs"][:k]]
-            context, source_dicts = _build_context_and_sources(docs)
+            context, source_dicts = _build_context_and_sources(docs, titles=True)
             directive = build_report_directive(
                 packet["country"], packet["theme"], packet["date_from"], packet["date_to"],
                 len(docs), lang, report_type=rtype)
