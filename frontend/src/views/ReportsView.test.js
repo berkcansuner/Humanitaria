@@ -140,6 +140,22 @@ describe('ReportsView in two languages', () => {
     expect(actions).toEqual([en.reports.viewer.copy, en.reports.viewer.pdf])
   })
 
+  // User feedback 2026-12-04: selecting the report's text to copy it took the two
+  // buttons along. They sit in a bar above the report, outside its header and text.
+  it('keeps the report actions outside the report itself', async () => {
+    vi.mocked(listReports).mockResolvedValue({ reports: [SAVED] })
+    vi.mocked(getReport).mockResolvedValue({ ...SAVED, content: '## Summary\n\nText.' })
+    await mount('/reports?report=r1')
+    const bar = host.querySelector('.report-actions')
+    const head = host.querySelector('.report-head')
+    expect(head.contains(bar)).toBe(false)
+    expect(host.querySelector('.report-content').contains(bar)).toBe(false)
+    // The bar comes before the report, so a selection from the title to the last
+    // source never crosses it.
+    expect(bar.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(head.textContent).not.toContain(en.reports.viewer.copy)
+  })
+
   it("keeps the open report's tab title through a language switch", async () => {
     vi.mocked(listReports).mockResolvedValue({ reports: [SAVED] })
     vi.mocked(getReport).mockResolvedValue({ ...SAVED, content: '## Summary\n\nText.' })
