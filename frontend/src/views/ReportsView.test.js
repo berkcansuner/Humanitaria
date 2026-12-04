@@ -562,7 +562,8 @@ describe('ReportsView in two languages', () => {
     })
 
     // User feedback 2026-12-04: a report that read six sources listed five and said
-    // "and 1 more". Every source is listed, and the list stays put.
+    // "and 1 more"; sixteen two-line rows pushed the outline off the screen. Three
+    // one-line rows, and every source the report reads passes through them.
     const LONG = {
       stage: 'reading',
       count: 16,
@@ -574,7 +575,58 @@ describe('ReportsView in two languages', () => {
     }
     const titles = () => rows().map((r) => r[0])
 
-    it('lists every source the report reads, with no "and N more"', async () => {
+    const motion = (reduce) =>
+      vi.stubGlobal('matchMedia', (query) => ({
+        matches: reduce && query.includes('reduce'),
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+      }))
+    const names = (...n) => n.map((i) => `Report ${i}`)
+
+    it('shows three sources at a time and turns through every one of them', async () => {
+      motion(false)
+      const stream = stubStream()
+      await mount()
+      await start()
+      stream.push('status', LONG)
+      await flush()
+      expect(titles()).toEqual(names(1, 2, 3))
+      expect(host.querySelector('.progress-read .read-more')).toBeNull()
+      const seen = new Set(titles())
+      for (const expected of [names(4, 5, 6), names(7, 8, 9), names(10, 11, 12)]) {
+        await seconds(4)
+        expect(titles()).toEqual(expected)
+        titles().forEach((x) => seen.add(x))
+      }
+      await seconds(8)
+      // The list wraps round: the last source, then the first two again.
+      expect(titles()).toEqual(names(16, 1, 2))
+      names(13, 14, 15, 16).forEach((x) => seen.add(x))
+      expect(seen.size).toBe(16)
+      // The live region named the count once; the turning rows are not announced.
+      expect(stage()).toBe('Reading 16 sources. The first words usually appear within two minutes.')
+      expect(outline()).toEqual(['Executive Summary', 'Key Findings', 'Outlook'])
+    })
+
+    it('holds the rows still while the pointer is on the list', async () => {
+      motion(false)
+      const stream = stubStream()
+      await mount()
+      await start()
+      stream.push('status', LONG)
+      await flush()
+      const list = host.querySelector('.progress-read .read-list')
+      list.dispatchEvent(new MouseEvent('mouseenter'))
+      await seconds(12)
+      expect(titles()).toEqual(names(1, 2, 3))
+      host.querySelector('.progress-read .read-list').dispatchEvent(new MouseEvent('mouseleave'))
+      await seconds(4)
+      expect(titles()).toEqual(names(4, 5, 6))
+    })
+
+    it('lists every source, still, under reduced motion', async () => {
+      motion(true)
       const stream = stubStream()
       await mount()
       await start()
@@ -582,12 +634,8 @@ describe('ReportsView in two languages', () => {
       await flush()
       const all = LONG.sources.map((s) => s.title)
       expect(titles()).toEqual(all)
-      expect(host.querySelector('.progress-read .read-more')).toBeNull()
       await seconds(30)
       expect(titles()).toEqual(all)
-      expect(stage()).toBe('Reading 16 sources. The first words usually appear within two minutes.')
-      // The outline of the sections to come follows the list.
-      expect(outline()).toEqual(['Executive Summary', 'Key Findings', 'Outlook'])
     })
 
     it('keeps the sources through a language switch, titles untranslated', async () => {

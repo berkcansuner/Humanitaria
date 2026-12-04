@@ -14,15 +14,27 @@
       }}</span>
     </p>
     <!-- The report's reading list as the server sent it: titles and publishers as
-         they are (never translated). Every source is listed (a report reads at most
-         16), and the list stays put: it is a reading list, not a claim about which
-         one is being read now. -->
+         they are (never translated). Three one-line rows keep the outline in view;
+         every source passes through them in turn (a reading list, not a claim about
+         which one is being read now). The rows hold while the pointer is on them, so
+         a cut title can be read in its tooltip. Under reduced motion every source is
+         listed and nothing turns. -->
     <section v-if="!started && reading" class="progress-read" aria-labelledby="read-caption">
       <p id="read-caption" class="read-caption">{{ t('reports.progress.readCaption') }}</p>
-      <ul class="read-list">
-        <li v-for="(src, i) in readSources" :key="i" class="read-row" :style="{ '--i': i }">
+      <ul class="read-list" @mouseenter="held = true" @mouseleave="held = false">
+        <li
+          v-for="(src, i) in visibleSources"
+          :key="`${readStart}-${i}`"
+          class="read-row"
+          :style="{ '--i': i }"
+        >
           <span class="read-title" :title="src.title">{{ src.title }}</span>
-          <span class="read-meta">{{ sourceMeta(src) }}</span>
+          <span class="read-meta">
+            <span v-if="src.source" class="read-publisher">{{ src.source }}</span>
+            <span v-if="sourceDate(src)" class="read-date">{{
+              (src.source ? ' · ' : '') + sourceDate(src)
+            }}</span>
+          </span>
         </li>
       </ul>
     </section>
@@ -46,7 +58,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { reportTypeLabel, sectorLabel } from '../utils/reportTypes.js'
 import { formatPeriod } from '../utils/reportTitle.js'
@@ -69,10 +81,37 @@ const props = defineProps({
 const { t, te, locale } = useI18n()
 
 const readSources = computed(() => (props.reading && props.reading.sources) || [])
-// "OCHA · 2026-10-11" ("OCHA · 11 Eki 2026"): the publisher as it is, the date in
-// the interface's format.
-const sourceMeta = (src) =>
-  [src.source, ledgerDate(src.date, locale.value)].filter(Boolean).join(' · ')
+// Three rows at a time, turning every few seconds and wrapping round, so every
+// source the report reads is shown.
+const READ_SHOWN = 3
+const TURN_MS = 4000
+const readStart = ref(0)
+const turns = ref(false)
+const held = ref(false) // the pointer is on the rows
+const visibleSources = computed(() => {
+  const list = readSources.value
+  if (!turns.value) return list
+  return Array.from({ length: READ_SHOWN }, (_, k) => list[(readStart.value + k) % list.length])
+})
+const reducedMotion = () =>
+  typeof window.matchMedia !== 'function' ||
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+let turn = null
+watch(
+  () => props.reading,
+  () => {
+    clearInterval(turn)
+    readStart.value = 0
+    turns.value = readSources.value.length > READ_SHOWN && !reducedMotion()
+    if (!turns.value) return
+    turn = setInterval(() => {
+      if (!held.value) readStart.value = (readStart.value + READ_SHOWN) % readSources.value.length
+    }, TURN_MS)
+  },
+  { immediate: true },
+)
+// The date in the interface's format ("11.10.2026"); the publisher is shown as it is.
+const sourceDate = (src) => ledgerDate(src.date, locale.value)
 
 // Counted from when the waiting state appears, which is when the request is sent.
 const startedAt = Date.now()
@@ -88,6 +127,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   clearInterval(tick)
+  clearInterval(turn)
   clearTimeout(readyTimer)
 })
 
@@ -173,9 +213,9 @@ const widthOf = (section, line) =>
   white-space: nowrap;
 }
 
-/* What is being read: hairline-ruled rows like the Sources list the report ends with,
-   the title on one line (cut with an ellipsis, whole in its tooltip), publisher and
-   date under it. */
+/* What is being read: hairline-ruled rows like the Sources list the report ends with.
+   One line a row: the title (cut with an ellipsis, whole in its tooltip), then the
+   publisher and date at the right. On a phone the publisher and date go under it. */
 .progress-read {
   margin-top: var(--space-5);
 }
@@ -192,8 +232,8 @@ const widthOf = (section, line) =>
 }
 .read-row {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: baseline;
+  gap: var(--space-4);
   min-width: 0;
   padding: 7px 0;
   border-bottom: 1px solid var(--color-border);
@@ -201,16 +241,46 @@ const widthOf = (section, line) =>
   animation-delay: calc(var(--i) * 0.09s);
 }
 .read-title {
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: var(--text-sm);
   color: var(--color-text);
 }
+/* The date is always whole; a long publisher name gives way first. */
 .read-meta {
+  flex: 0 0 auto;
+  display: flex;
+  min-width: 0;
+  max-width: 45%;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
+}
+.read-publisher {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.read-date {
+  flex-shrink: 0;
+  white-space: pre;
+}
+@media (max-width: 760px) {
+  .read-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1px;
+  }
+  .read-title {
+    flex: none;
+  }
+  .read-meta {
+    max-width: none;
+  }
 }
 @keyframes read-in {
   from {
