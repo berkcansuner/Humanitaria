@@ -1,5 +1,5 @@
 <template>
-  <div class="message-actions">
+  <div :class="['message-actions', { 'of-answer': role === 'assistant' }]">
     <button
       type="button"
       class="action-btn"
@@ -82,6 +82,13 @@ async function onCopy() {
 /* Shown on hover of the whole message (bubble and the row under it). */
 .message-row:hover .message-actions,
 .message-actions:focus-within {
+  opacity: 1;
+}
+
+/* Under an answer copy and regenerate are always there, at the right end of the
+   reading column (the answer's row is as wide as the column). */
+.message-actions.of-answer {
+  justify-content: flex-end;
   opacity: 1;
 }
 
