@@ -318,8 +318,7 @@
       "slow": "Bu işlem her zamankinden uzun sürüyor. Rapor hâlâ hazırlanıyor. Bekleyebilir ya da raporu durdurabilirsiniz.",
       "writing": "Rapor yazılıyor.",
       "readingCount": "{n} kaynak okunuyor. İlk sözcükler genellikle iki dakika içinde görünür. | {n} kaynak okunuyor. İlk sözcükler genellikle iki dakika içinde görünür.",
-      "readCaption": "Bu raporun okuma listesindeki kaynaklar",
-      "readMore": "ve {n} kaynak daha | ve {n} kaynak daha"
+      "readCaption": "Bu raporun okuma listesindeki kaynaklar"
     },
     "outline": {
       "executiveSummary": "Yönetici özeti",

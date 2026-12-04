@@ -318,8 +318,7 @@
       "slow": "This is taking longer than usual. The report is still being prepared. You can keep waiting or stop it.",
       "writing": "Writing the report.",
       "readingCount": "Reading {n} source. The first words usually appear within two minutes. | Reading {n} sources. The first words usually appear within two minutes.",
-      "readCaption": "Sources in this report's reading list",
-      "readMore": "and {n} more | and {n} more"
+      "readCaption": "Sources in this report's reading list"
     },
     "outline": {
       "executiveSummary": "Executive Summary",
