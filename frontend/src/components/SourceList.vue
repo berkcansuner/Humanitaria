@@ -220,7 +220,7 @@ function metaParts(src) {
   height: 18px;
   padding: 0 4px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);

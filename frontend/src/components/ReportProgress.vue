@@ -320,7 +320,9 @@ const widthOf = (section, line) =>
   gap: 9px;
 }
 /* A light band passes along each line, one line after another down the outline:
-   reading, not loading. Under reduced motion the lines stand still. */
+   reading, not loading. Under reduced motion the lines stand still. The band is
+   mixed in sRGB: in oklch Teal Mist is so pale that its hue is dropped, and the
+   band came out pink on the light theme. */
 .scan-line {
   display: block;
   width: var(--w);
@@ -330,7 +332,7 @@ const widthOf = (section, line) =>
     linear-gradient(
         90deg,
         transparent 0%,
-        color-mix(in oklch, var(--color-accent-soft) 85%, transparent) 50%,
+        color-mix(in srgb, var(--color-accent-soft) 85%, transparent) 50%,
         transparent 100%
       )
       no-repeat,
