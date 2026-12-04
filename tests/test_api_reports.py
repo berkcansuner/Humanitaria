@@ -471,21 +471,21 @@ class TestReportEndpoints:
         }
         assert calls == ["model"]
 
-    def test_stream_status_lists_at_most_a_capped_number_of_sources(self):
-        from api.routes.reports import READING_SOURCES_SHOWN
-
+    def test_stream_status_lists_every_source_the_report_reads(self):
+        # An indicator report reads 16 documents; the waiting client lists them all
+        # (user feedback 2026-12-04: no "and N more").
         async def mock_astream(*args, **kwargs):
             yield "Text."
 
         mock_chain = MagicMock()
         mock_chain.astream = mock_astream
-        docs = [_doc(i) for i in range(1, READING_SOURCES_SHOWN + 6)]
+        docs = [_doc(i) for i in range(1, 17)]
         with patch("api.routes.reports.retrieve_for_report", new=AsyncMock(return_value=docs)), \
              patch("api.routes.reports.build_report_chain", return_value=mock_chain):
             resp = _client().post("/reports/stream", json={"country": "Sudan", "language": "en"})
         status = _parse_sse_events(resp.text)[0]["data"]
-        assert status["count"] == READING_SOURCES_SHOWN + 5
-        assert len(status["sources"]) == READING_SOURCES_SHOWN
+        assert status["count"] == 16
+        assert [s["title"] for s in status["sources"]] == [f"WFP Report {i}" for i in range(1, 17)]
 
     def test_stream_no_docs_sends_no_status(self):
         with patch("api.routes.reports.retrieve_for_report", new=AsyncMock(return_value=[])):

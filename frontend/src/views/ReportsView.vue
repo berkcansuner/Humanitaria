@@ -100,6 +100,21 @@
               {{ t('reports.form.stop') }}
             </button>
           </div>
+          <!-- What is done with a saved report sits above it, outside the report itself:
+               selecting the text from the title to the last source leaves it out. -->
+          <div v-if="current.id" class="report-actions">
+            <button type="button" class="pdf-btn" @click="copyReport">
+              <Check v-if="reportCopied" :size="15" />
+              <Copy v-else :size="15" />
+              {{ reportCopied ? t('reports.viewer.copied') : t('reports.viewer.copy') }}
+            </button>
+            <button type="button" class="pdf-btn" :disabled="pdfLoading" @click="downloadPdf">
+              <Loader2 v-if="pdfLoading" :size="15" class="spin" />
+              <FileDown v-else :size="15" />
+              {{ pdfLoading ? t('reports.viewer.pdfPreparing') : t('reports.viewer.pdf') }}
+            </button>
+          </div>
+          <p v-if="pdfError" class="pdf-error">{{ errorText(pdfError) }}</p>
           <img v-if="current.cover_image" class="cover-img" :src="current.cover_image" alt="" />
           <p v-if="imagesStatusText" class="images-status">{{ imagesStatusText }}</p>
           <header v-if="reportHeading || current.id" class="report-head">
@@ -109,20 +124,7 @@
                 <span v-for="(part, i) in metaParts" :key="i" class="meta-part">{{ part }}</span>
               </p>
             </div>
-            <div v-if="current.id" class="report-actions">
-              <button type="button" class="pdf-btn" @click="copyReport">
-                <Check v-if="reportCopied" :size="15" />
-                <Copy v-else :size="15" />
-                {{ reportCopied ? t('reports.viewer.copied') : t('reports.viewer.copy') }}
-              </button>
-              <button type="button" class="pdf-btn" :disabled="pdfLoading" @click="downloadPdf">
-                <Loader2 v-if="pdfLoading" :size="15" class="spin" />
-                <FileDown v-else :size="15" />
-                {{ pdfLoading ? t('reports.viewer.pdfPreparing') : t('reports.viewer.pdf') }}
-              </button>
-            </div>
           </header>
-          <p v-if="pdfError" class="pdf-error">{{ errorText(pdfError) }}</p>
           <!-- The report model reads all sources before writing its first word (40 to
                110 seconds), so the wait says what is happening. Its request and stage
                line stay above the text as it streams, until the report is saved. -->
@@ -1475,16 +1477,16 @@ function onCiteClick(e) {
   border-radius: var(--radius-xl);
 }
 
-/* The actions sit on their own row
-   under the meta line. The row may shrink (min-width: 0) so its buttons wrap on
-   a phone instead of pushing the page sideways. */
+/* The actions are a bar above the report, where Stop sits while it streams. They
+   are not part of the report: a text selection passes over them. The buttons wrap
+   on a phone instead of pushing the page sideways. */
 .report-actions {
-  flex: 0 1 auto;
-  min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  user-select: none;
 }
 .pdf-btn {
   flex-shrink: 0;
@@ -1516,7 +1518,7 @@ function onCiteClick(e) {
   cursor: default;
 }
 .pdf-error {
-  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
   text-align: right;
   font-size: var(--text-xs);
   color: var(--color-error);

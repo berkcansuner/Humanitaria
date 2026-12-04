@@ -140,6 +140,22 @@ describe('ReportsView in two languages', () => {
     expect(actions).toEqual([en.reports.viewer.copy, en.reports.viewer.pdf])
   })
 
+  // User feedback 2026-12-04: selecting the report's text to copy it took the two
+  // buttons along. They sit in a bar above the report, outside its header and text.
+  it('keeps the report actions outside the report itself', async () => {
+    vi.mocked(listReports).mockResolvedValue({ reports: [SAVED] })
+    vi.mocked(getReport).mockResolvedValue({ ...SAVED, content: '## Summary\n\nText.' })
+    await mount('/reports?report=r1')
+    const bar = host.querySelector('.report-actions')
+    const head = host.querySelector('.report-head')
+    expect(head.contains(bar)).toBe(false)
+    expect(host.querySelector('.report-content').contains(bar)).toBe(false)
+    // The bar comes before the report, so a selection from the title to the last
+    // source never crosses it.
+    expect(bar.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(head.textContent).not.toContain(en.reports.viewer.copy)
+  })
+
   it("keeps the open report's tab title through a language switch", async () => {
     vi.mocked(listReports).mockResolvedValue({ reports: [SAVED] })
     vi.mocked(getReport).mockResolvedValue({ ...SAVED, content: '## Summary\n\nText.' })
@@ -534,7 +550,8 @@ describe('ReportsView in two languages', () => {
       // All rows are in the page at once: the row-by-row reveal is CSS only, so
       // reduced motion shows the same static list.
       expect(host.querySelectorAll('.progress-read li')).toHaveLength(3)
-      expect(text('.progress-read .read-more')).toBe('and 11 more')
+      // No "and N more": the list is the whole reading list.
+      expect(host.querySelector('.progress-read .read-more')).toBeNull()
       // The outline of the sections to come is still there below it.
       expect(outline()).toEqual(['Executive Summary', 'Key Findings', 'Outlook'])
 
@@ -544,18 +561,20 @@ describe('ReportsView in two languages', () => {
       expect(stage()).toBe(en.reports.progress.writing)
     })
 
-    // Twelve listed of eighteen read: five rows at a time, so the outline and its
-    // motion stay in view; the rows turn over slowly through the real list.
+    // User feedback 2026-12-04: a report that read six sources listed five and said
+    // "and 1 more"; sixteen two-line rows pushed the outline off the screen. Three
+    // one-line rows, and every source the report reads passes through them.
     const LONG = {
       stage: 'reading',
-      count: 18,
-      sources: Array.from({ length: 12 }, (_, i) => ({
+      count: 16,
+      sources: Array.from({ length: 16 }, (_, i) => ({
         title: `Report ${i + 1}`,
         source: 'OCHA',
         date: '2026-10-01',
       })),
     }
     const titles = () => rows().map((r) => r[0])
+
     const motion = (reduce) =>
       vi.stubGlobal('matchMedia', (query) => ({
         matches: reduce && query.includes('reduce'),
@@ -563,37 +582,60 @@ describe('ReportsView in two languages', () => {
         addEventListener() {},
         removeEventListener() {},
       }))
+    const names = (...n) => n.map((i) => `Report ${i}`)
 
-    it('shows five sources at a time and turns slowly through the whole list', async () => {
+    it('shows three sources at a time and turns through every one of them', async () => {
       motion(false)
       const stream = stubStream()
       await mount()
       await start()
       stream.push('status', LONG)
       await flush()
-      expect(titles()).toEqual(['Report 1', 'Report 2', 'Report 3', 'Report 4', 'Report 5'])
-      // The count stays the same whichever rows are in view.
-      expect(text('.progress-read .read-more')).toBe('and 13 more')
-      await seconds(6)
-      expect(titles()).toEqual(['Report 6', 'Report 7', 'Report 8', 'Report 9', 'Report 10'])
-      expect(text('.progress-read .read-more')).toBe('and 13 more')
-      await seconds(6)
-      // The list wraps round, so every listed source is shown in turn.
-      expect(titles()).toEqual(['Report 11', 'Report 12', 'Report 1', 'Report 2', 'Report 3'])
+      expect(titles()).toEqual(names(1, 2, 3))
+      expect(host.querySelector('.progress-read .read-more')).toBeNull()
+      const seen = new Set(titles())
+      for (const expected of [names(4, 5, 6), names(7, 8, 9), names(10, 11, 12)]) {
+        await seconds(4)
+        expect(titles()).toEqual(expected)
+        titles().forEach((x) => seen.add(x))
+      }
+      await seconds(8)
+      // The list wraps round: the last source, then the first two again.
+      expect(titles()).toEqual(names(16, 1, 2))
+      names(13, 14, 15, 16).forEach((x) => seen.add(x))
+      expect(seen.size).toBe(16)
       // The live region named the count once; the turning rows are not announced.
-      expect(stage()).toBe('Reading 18 sources. The first words usually appear within two minutes.')
+      expect(stage()).toBe('Reading 16 sources. The first words usually appear within two minutes.')
+      expect(outline()).toEqual(['Executive Summary', 'Key Findings', 'Outlook'])
     })
 
-    it('holds the first five still under reduced motion', async () => {
+    it('holds the rows still while the pointer is on the list', async () => {
+      motion(false)
+      const stream = stubStream()
+      await mount()
+      await start()
+      stream.push('status', LONG)
+      await flush()
+      const list = host.querySelector('.progress-read .read-list')
+      list.dispatchEvent(new MouseEvent('mouseenter'))
+      await seconds(12)
+      expect(titles()).toEqual(names(1, 2, 3))
+      host.querySelector('.progress-read .read-list').dispatchEvent(new MouseEvent('mouseleave'))
+      await seconds(4)
+      expect(titles()).toEqual(names(4, 5, 6))
+    })
+
+    it('lists every source, still, under reduced motion', async () => {
       motion(true)
       const stream = stubStream()
       await mount()
       await start()
       stream.push('status', LONG)
       await flush()
+      const all = LONG.sources.map((s) => s.title)
+      expect(titles()).toEqual(all)
       await seconds(30)
-      expect(titles()).toEqual(['Report 1', 'Report 2', 'Report 3', 'Report 4', 'Report 5'])
-      expect(text('.progress-read .read-more')).toBe('and 13 more')
+      expect(titles()).toEqual(all)
     })
 
     it('keeps the sources through a language switch, titles untranslated', async () => {
@@ -610,7 +652,6 @@ describe('ReportsView in two languages', () => {
       )
       expect(text('.progress-read .read-caption')).toBe('Bu raporun okuma listesindeki kaynaklar')
       expect(rows()[0]).toEqual(['Sudan: Humanitarian Access Snapshot', 'OCHA · 11.10.2026'])
-      expect(text('.progress-read .read-more')).toBe('ve 11 kaynak daha')
       expect(text('.progress-elapsed')).toBe('Geçen süre: 0:20')
     })
   })

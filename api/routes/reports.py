@@ -161,16 +161,12 @@ def _countries() -> list[str]:
     return [c for c in countries if c not in _NOT_A_COUNTRY]
 
 
-# The waiting client shows what is being read before the first word arrives; a
-# report reads up to a few dozen documents, so the list is capped (the count is not).
-READING_SOURCES_SHOWN = 12
-
-
 def _reading_event(docs: list, source_dicts: list) -> ServerSentEvent:
     """Sent after retrieval, before the model is called: how many documents the
-    report reads and the first of them as the client lists sources (no URLs)."""
+    report reads and each of them as the client lists sources (no URLs). A report
+    reads at most 16 documents, so the waiting client lists them all."""
     shown = [{"title": s.get("title"), "source": s.get("source"), "date": s.get("date")}
-             for s in source_dicts[:READING_SOURCES_SHOWN]]
+             for s in source_dicts]
     return ServerSentEvent(event="status", data=json.dumps(
         {"stage": "reading", "count": len(docs), "sources": shown}, ensure_ascii=False))
 
