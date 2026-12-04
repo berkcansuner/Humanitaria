@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootEl" class="lang-switcher" :class="`is-${variant}`">
+  <div ref="rootEl" class="lang-switcher" :class="[`is-${variant}`, `opens-${placement}`]">
     <button
       ref="buttonEl"
       type="button"
@@ -50,8 +50,16 @@ import { Globe, Check } from 'lucide-vue-next'
 import { t, useLocale } from '../i18n/index.js'
 
 defineProps({
-  // Surface the switcher sits on: the marketing nav or the signed-in top bar.
+  // Surface the switcher sits on: the marketing nav or the signed-in app.
   variant: { type: String, default: 'app', validator: (v) => ['marketing', 'app'].includes(v) },
+  // Where the list opens from the button: under it in a top bar, above it at the
+  // foot of a sidebar (both from the button's right edge), or beside it in the
+  // narrow rail.
+  placement: {
+    type: String,
+    default: 'below-end',
+    validator: (v) => ['below-end', 'above-end', 'beside'].includes(v),
+  },
 })
 
 // Each language is named in the interface language: English / Turkish in
@@ -220,7 +228,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* App: as compact as the 28px top-bar controls; an invisible pad brings the
+/* App: as compact as the app's other 28px controls; an invisible pad brings the
    hit area to 44px. */
 .is-app .lang-btn {
   height: 28px;
@@ -251,6 +259,24 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   z-index: 60;
+}
+
+.opens-above-end .lang-list,
+.opens-beside .lang-list {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+/* Beside the rail on a wide screen. On a phone the rail lies along the bottom:
+   above the button, from its left edge. */
+.opens-beside .lang-list {
+  right: auto;
+  left: 0;
+}
+@media (min-width: 641px) {
+  .opens-beside .lang-list {
+    left: calc(100% + 12px);
+    bottom: 0;
+  }
 }
 
 .lang-option {

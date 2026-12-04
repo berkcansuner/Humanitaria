@@ -1,7 +1,7 @@
 <template>
   <!-- One top bar for every signed-in screen: brand (back to chat), the Chat ↔
-       Reports switch, a link to the home page, and the account menu always in the
-       same place. -->
+       Reports switch and a link to the home page. The account menu and the
+       language are at the foot of the left column (AccountBar). -->
   <header class="app-topbar">
     <slot name="start" />
     <router-link class="brand" to="/app" :title="t('chat.topbar.home')">
@@ -16,15 +16,13 @@
       <router-link to="/reports" class="app-nav-link">{{ t('nav.reports') }}</router-link>
     </nav>
     <span class="app-topbar-spacer"></span>
-    <!-- The landing page, one click from every screen: a quiet utility beside the
-         language and account controls, not a third tab. On phones the house alone
-         shows; the label stays as the link's name (and tooltip). -->
+    <!-- The landing page, one click from every screen: a quiet utility at the end
+         of the bar, not a third tab. On phones the house alone shows; the label
+         stays as the link's name (and tooltip). -->
     <router-link to="/" class="home-link" :title="t('chat.topbar.homePage')">
       <House :size="16" aria-hidden="true" />
       <span class="home-label">{{ t('chat.topbar.homePage') }}</span>
     </router-link>
-    <LanguageSwitcher variant="app" />
-    <UserMenu />
   </header>
 </template>
 
@@ -32,8 +30,6 @@
 import { useI18n } from 'vue-i18n'
 import { House } from 'lucide-vue-next'
 import HandMark from '../marketing/HandMark.vue'
-import UserMenu from './UserMenu.vue'
-import LanguageSwitcher from './LanguageSwitcher.vue'
 
 const { t } = useI18n()
 </script>

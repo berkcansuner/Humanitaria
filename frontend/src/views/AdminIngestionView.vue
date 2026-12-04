@@ -2,222 +2,224 @@
   <div class="admin">
     <AppTopbar />
 
-    <main class="content">
-      <div v-if="forbidden" class="card error-card" role="alert">
-        <h2>{{ t('admin.forbidden.title') }}</h2>
-        <p>{{ t('admin.forbidden.text') }}</p>
-        <router-link class="primary-btn" to="/app">{{ t('admin.forbidden.back') }}</router-link>
-      </div>
+    <AppRailLayout>
+      <main class="content">
+        <div v-if="forbidden" class="card error-card" role="alert">
+          <h2>{{ t('admin.forbidden.title') }}</h2>
+          <p>{{ t('admin.forbidden.text') }}</p>
+          <router-link class="primary-btn" to="/app">{{ t('admin.forbidden.back') }}</router-link>
+        </div>
 
-      <template v-else>
-        <div v-if="actionError" class="action-error" role="alert">{{ actionError }}</div>
+        <template v-else>
+          <div v-if="actionError" class="action-error" role="alert">{{ actionError }}</div>
 
-        <nav class="tabs" :aria-label="t('admin.tabsLabel')">
-          <button
-            v-for="name in TABS"
-            :key="name"
-            type="button"
-            :class="['tab-btn', { active: tab === name }]"
-            :aria-current="tab === name ? 'true' : undefined"
-            @click="tab = name"
-          >
-            {{ t(`admin.tabs.${name}`) }}
-          </button>
-        </nav>
+          <nav class="tabs" :aria-label="t('admin.tabsLabel')">
+            <button
+              v-for="name in TABS"
+              :key="name"
+              type="button"
+              :class="['tab-btn', { active: tab === name }]"
+              :aria-current="tab === name ? 'true' : undefined"
+              @click="tab = name"
+            >
+              {{ t(`admin.tabs.${name}`) }}
+            </button>
+          </nav>
 
-        <template v-if="tab === 'ingestion'">
-          <section class="card">
-            <div class="card-head">
-              <h2>{{ t('admin.status.title') }}</h2>
-              <span :class="['state', { 'state-on': running }]">
-                <span class="dot" aria-hidden="true"></span
-                >{{ running ? t('admin.status.running') : t('admin.status.idle') }}
-              </span>
-            </div>
-
-            <p v-if="loading && !status" class="muted">{{ t('common.loading') }}</p>
-            <dl v-else class="grid">
-              <div>
-                <dt>{{ t('admin.status.lastIngest') }}</dt>
-                <dd class="num">{{ formatDateTime(status?.last_ingest) }}</dd>
+          <template v-if="tab === 'ingestion'">
+            <section class="card">
+              <div class="card-head">
+                <h2>{{ t('admin.status.title') }}</h2>
+                <span :class="['state', { 'state-on': running }]">
+                  <span class="dot" aria-hidden="true"></span
+                  >{{ running ? t('admin.status.running') : t('admin.status.idle') }}
+                </span>
               </div>
-              <!-- Production runs from GitHub Actions (.github/workflows/nightly-ingest.yml),
+
+              <p v-if="loading && !status" class="muted">{{ t('common.loading') }}</p>
+              <dl v-else class="grid">
+                <div>
+                  <dt>{{ t('admin.status.lastIngest') }}</dt>
+                  <dd class="num">{{ formatDateTime(status?.last_ingest) }}</dd>
+                </div>
+                <!-- Production runs from GitHub Actions (.github/workflows/nightly-ingest.yml),
                    so the in-app scheduler is off there by design; say how runs happen
                    instead of showing "Inactive" as if something were broken. -->
-              <div v-if="status?.scheduler_active">
-                <dt>{{ t('admin.status.nextRun') }}</dt>
-                <dd class="num">{{ formatDateTime(status?.next_scheduled_run) }}</dd>
+                <div v-if="status?.scheduler_active">
+                  <dt>{{ t('admin.status.nextRun') }}</dt>
+                  <dd class="num">{{ formatDateTime(status?.next_scheduled_run) }}</dd>
+                </div>
+                <div v-else>
+                  <dt>{{ t('admin.status.schedule') }}</dt>
+                  <dd>
+                    {{ t('admin.status.scheduleValue') }}
+                    <span class="dd-note">{{ t('admin.status.scheduleNote') }}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ t('admin.status.chunks') }}</dt>
+                  <dd>
+                    <span
+                      v-if="status?.vector_count_error"
+                      :title="t('admin.status.dbUnavailable')"
+                      >{{ t('admin.status.unavailable') }}</span
+                    >
+                    <template v-else>
+                      {{ formatNumber(status?.chunk_count) }}
+                      <span class="dd-note">{{
+                        t(
+                          'admin.status.documents',
+                          { n: formatNumber(status?.document_count) },
+                          status?.document_count ?? 0,
+                        )
+                      }}</span>
+                    </template>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2>{{ t('admin.run.title') }}</h2>
               </div>
-              <div v-else>
-                <dt>{{ t('admin.status.schedule') }}</dt>
-                <dd>
-                  {{ t('admin.status.scheduleValue') }}
-                  <span class="dd-note">{{ t('admin.status.scheduleNote') }}</span>
-                </dd>
+              <p class="muted">{{ t('admin.run.text') }}</p>
+              <button class="primary-btn" :disabled="running || triggering" @click="onTrigger">
+                <RefreshCw :size="16" :class="{ spin: running }" />
+                {{ running ? t('admin.run.inProgress') : t('admin.run.button') }}
+              </button>
+
+              <div v-if="run.last_error" class="error-box" role="alert">
+                {{ t('admin.run.lastFailed', { error: run.last_error }) }}
               </div>
-              <div>
-                <dt>{{ t('admin.status.chunks') }}</dt>
-                <dd>
-                  <span
-                    v-if="status?.vector_count_error"
-                    :title="t('admin.status.dbUnavailable')"
-                    >{{ t('admin.status.unavailable') }}</span
-                  >
-                  <template v-else>
-                    {{ formatNumber(status?.chunk_count) }}
-                    <span class="dd-note">{{
-                      t(
-                        'admin.status.documents',
-                        { n: formatNumber(status?.document_count) },
-                        status?.document_count ?? 0,
-                      )
-                    }}</span>
-                  </template>
-                </dd>
-              </div>
-            </dl>
-          </section>
 
-          <section class="card">
-            <div class="card-head">
-              <h2>{{ t('admin.run.title') }}</h2>
-            </div>
-            <p class="muted">{{ t('admin.run.text') }}</p>
-            <button class="primary-btn" :disabled="running || triggering" @click="onTrigger">
-              <RefreshCw :size="16" :class="{ spin: running }" />
-              {{ running ? t('admin.run.inProgress') : t('admin.run.button') }}
-            </button>
-
-            <div v-if="run.last_error" class="error-box" role="alert">
-              {{ t('admin.run.lastFailed', { error: run.last_error }) }}
-            </div>
-
-            <div v-if="lastStatsRows.length" class="run-summary">
-              <h3>{{ t('admin.run.lastRun') }}</h3>
-              <p class="muted run-meta">
-                {{
-                  run.finished_at
-                    ? t('admin.run.metaFinished', {
-                        source: runSource,
-                        start: formatDateTime(run.started_at),
-                        end: formatDateTime(run.finished_at),
-                      })
-                    : t('admin.run.meta', {
-                        source: runSource,
-                        start: formatDateTime(run.started_at),
-                      })
-                }}
-              </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>{{ t('admin.run.endpoint') }}</th>
-                    <th class="num">{{ t('admin.run.total') }}</th>
-                    <th class="num">{{ t('admin.run.ok') }}</th>
-                    <th class="num">{{ t('admin.run.failed') }}</th>
-                    <th class="num">{{ t('admin.run.skipped') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in lastStatsRows" :key="row.endpoint">
-                    <td>{{ row.endpoint }}</td>
-                    <td class="num">{{ formatNumber(row.total) }}</td>
-                    <td class="num">{{ formatNumber(row.succeeded) }}</td>
-                    <td class="num">{{ formatNumber(row.failed) }}</td>
-                    <td class="num">{{ formatNumber(row.skipped) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </template>
-
-        <template v-if="tab === 'reports'">
-          <section class="card">
-            <div class="card-head">
-              <h2>{{ t('admin.reports.title') }}</h2>
-              <span v-if="docComputing" class="state state-on">
-                <span class="dot" aria-hidden="true"></span>{{ t('admin.reports.building') }}
-              </span>
-            </div>
-            <p class="muted">{{ t('admin.reports.text') }}</p>
-
-            <div class="bd-actions">
-              <input
-                v-model="docQuery"
-                class="doc-search"
-                type="search"
-                :placeholder="t('admin.reports.placeholder')"
-                :aria-label="t('admin.reports.searchLabel')"
-                @input="onSearchInput"
-              />
-              <span v-if="docComputedAt" class="bd-meta">
-                {{
-                  t(
-                    'admin.reports.count',
-                    { n: formatNumber(docTotal), time: formatDateTime(docComputedAt) },
-                    docTotal,
-                  )
-                }}
-              </span>
-            </div>
-
-            <div v-if="docError" class="error-box" role="alert">
-              {{ t('admin.reports.scanFailed', { error: docError }) }}
-            </div>
-
-            <p v-if="docComputing && !docItems.length" class="muted bd-empty">
-              {{ t('admin.reports.buildingList') }}
-            </p>
-            <p v-else-if="!docItems.length" class="muted bd-empty">
-              <template v-if="docQuery.trim()">{{
-                t('admin.reports.noMatch', { q: docQuery })
-              }}</template>
-              <template v-else>{{ t('admin.reports.none') }}</template>
-            </p>
-
-            <template v-if="docItems.length">
-              <div class="table-scroll">
-                <table class="doc-table">
+              <div v-if="lastStatsRows.length" class="run-summary">
+                <h3>{{ t('admin.run.lastRun') }}</h3>
+                <p class="muted run-meta">
+                  {{
+                    run.finished_at
+                      ? t('admin.run.metaFinished', {
+                          source: runSource,
+                          start: formatDateTime(run.started_at),
+                          end: formatDateTime(run.finished_at),
+                        })
+                      : t('admin.run.meta', {
+                          source: runSource,
+                          start: formatDateTime(run.started_at),
+                        })
+                  }}
+                </p>
+                <table>
                   <thead>
                     <tr>
-                      <th>{{ t('admin.reports.date') }}</th>
-                      <th>{{ t('admin.reports.titleCol') }}</th>
-                      <th>{{ t('admin.reports.source') }}</th>
-                      <th>{{ t('admin.reports.country') }}</th>
+                      <th>{{ t('admin.run.endpoint') }}</th>
+                      <th class="num">{{ t('admin.run.total') }}</th>
+                      <th class="num">{{ t('admin.run.ok') }}</th>
+                      <th class="num">{{ t('admin.run.failed') }}</th>
+                      <th class="num">{{ t('admin.run.skipped') }}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="row in docItems" :key="row.doc_id">
-                      <td class="doc-date">{{ formatDate(row.date) }}</td>
-                      <td class="doc-title">
-                        <a v-if="row.url" :href="row.url" target="_blank" rel="noopener">{{
-                          row.title || t('admin.reports.untitled')
-                        }}</a>
-                        <span v-else>{{ row.title || t('admin.reports.untitled') }}</span>
-                      </td>
-                      <td>{{ row.source || '—' }}</td>
-                      <td>{{ row.country || '—' }}</td>
+                    <tr v-for="row in lastStatsRows" :key="row.endpoint">
+                      <td>{{ row.endpoint }}</td>
+                      <td class="num">{{ formatNumber(row.total) }}</td>
+                      <td class="num">{{ formatNumber(row.succeeded) }}</td>
+                      <td class="num">{{ formatNumber(row.failed) }}</td>
+                      <td class="num">{{ formatNumber(row.skipped) }}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
+            </section>
+          </template>
 
-              <ListPager
-                v-if="docTotal > PAGE_SIZES[0]"
-                :page="docPage"
-                :page-count="docPageCount"
-                :page-size="docLimit"
-                @update:page="goToPage"
-                @update:page-size="setPageSize"
-              />
-            </template>
-          </section>
+          <template v-if="tab === 'reports'">
+            <section class="card">
+              <div class="card-head">
+                <h2>{{ t('admin.reports.title') }}</h2>
+                <span v-if="docComputing" class="state state-on">
+                  <span class="dot" aria-hidden="true"></span>{{ t('admin.reports.building') }}
+                </span>
+              </div>
+              <p class="muted">{{ t('admin.reports.text') }}</p>
+
+              <div class="bd-actions">
+                <input
+                  v-model="docQuery"
+                  class="doc-search"
+                  type="search"
+                  :placeholder="t('admin.reports.placeholder')"
+                  :aria-label="t('admin.reports.searchLabel')"
+                  @input="onSearchInput"
+                />
+                <span v-if="docComputedAt" class="bd-meta">
+                  {{
+                    t(
+                      'admin.reports.count',
+                      { n: formatNumber(docTotal), time: formatDateTime(docComputedAt) },
+                      docTotal,
+                    )
+                  }}
+                </span>
+              </div>
+
+              <div v-if="docError" class="error-box" role="alert">
+                {{ t('admin.reports.scanFailed', { error: docError }) }}
+              </div>
+
+              <p v-if="docComputing && !docItems.length" class="muted bd-empty">
+                {{ t('admin.reports.buildingList') }}
+              </p>
+              <p v-else-if="!docItems.length" class="muted bd-empty">
+                <template v-if="docQuery.trim()">{{
+                  t('admin.reports.noMatch', { q: docQuery })
+                }}</template>
+                <template v-else>{{ t('admin.reports.none') }}</template>
+              </p>
+
+              <template v-if="docItems.length">
+                <div class="table-scroll">
+                  <table class="doc-table">
+                    <thead>
+                      <tr>
+                        <th>{{ t('admin.reports.date') }}</th>
+                        <th>{{ t('admin.reports.titleCol') }}</th>
+                        <th>{{ t('admin.reports.source') }}</th>
+                        <th>{{ t('admin.reports.country') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="row in docItems" :key="row.doc_id">
+                        <td class="doc-date">{{ formatDate(row.date) }}</td>
+                        <td class="doc-title">
+                          <a v-if="row.url" :href="row.url" target="_blank" rel="noopener">{{
+                            row.title || t('admin.reports.untitled')
+                          }}</a>
+                          <span v-else>{{ row.title || t('admin.reports.untitled') }}</span>
+                        </td>
+                        <td>{{ row.source || '—' }}</td>
+                        <td>{{ row.country || '—' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <ListPager
+                  v-if="docTotal > PAGE_SIZES[0]"
+                  :page="docPage"
+                  :page-count="docPageCount"
+                  :page-size="docLimit"
+                  @update:page="goToPage"
+                  @update:page-size="setPageSize"
+                />
+              </template>
+            </section>
+          </template>
+
+          <AdminUsersPanel v-if="tab === 'users'" />
         </template>
-
-        <AdminUsersPanel v-if="tab === 'users'" />
-      </template>
-    </main>
+      </main>
+    </AppRailLayout>
   </div>
 </template>
 
@@ -227,6 +229,7 @@ import { useI18n } from 'vue-i18n'
 import { RefreshCw } from 'lucide-vue-next'
 import AppTopbar from '../components/AppTopbar.vue'
 import AdminUsersPanel from '../components/AdminUsersPanel.vue'
+import AppRailLayout from '../components/AppRailLayout.vue'
 import ListPager from '../components/ListPager.vue'
 import { PAGE_SIZES } from '../utils/pageWindow.js'
 import { getIngestStatus, triggerIngest, getIngestDocuments } from '../utils/adminApi.js'
@@ -396,9 +399,10 @@ onUnmounted(() => {
 
 <style scoped>
 .admin {
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background-color: var(--color-bg);
 }
 
