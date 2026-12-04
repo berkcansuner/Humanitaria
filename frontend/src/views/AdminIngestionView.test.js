@@ -38,9 +38,10 @@ function status(source) {
   }
 }
 
-async function mount(source, { keepStatus = false } = {}) {
+async function mount(source, { keepStatus = false, documents = null } = {}) {
   if (!keepStatus) vi.mocked(getIngestStatus).mockResolvedValue(status(source))
-  vi.mocked(getIngestDocuments).mockResolvedValue({ items: [], total: 0, computing: false })
+  if (documents) vi.mocked(getIngestDocuments).mockImplementation(documents)
+  else vi.mocked(getIngestDocuments).mockResolvedValue({ items: [], total: 0, computing: false })
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/', component: AdminIngestionView }],
@@ -108,6 +109,71 @@ describe('AdminIngestionView tabs', () => {
     expect(host.querySelector('.doc-search')).not.toBeNull()
     expect(host.querySelector('.run-meta')).toBeNull()
     expect(tabs[1].getAttribute('aria-current')).toBe('true')
+  })
+})
+
+describe('AdminIngestionView reports pager', () => {
+  afterEach(() => {
+    app.unmount()
+    host.remove()
+  })
+
+  const lastRequest = () => vi.mocked(getIngestDocuments).mock.calls.at(-1)[0]
+  const pageButton = (n) =>
+    [...host.querySelectorAll('.pager-pages .pager-num')].find(
+      (b) => b.textContent.trim() === String(n),
+    )
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r))
+    await nextTick()
+  }
+
+  async function openReports(total) {
+    await mount('cron', {
+      documents: async ({ offset, limit }) => ({
+        items: Array.from({ length: Math.min(limit, total - offset) }, (_, i) => ({
+          doc_id: `d-${offset + i}`,
+          date: '2026-12-01',
+          title: `Report ${offset + i + 1}`,
+        })),
+        total,
+        computing: false,
+      }),
+    })
+    host.querySelectorAll('.tab-btn')[1].click()
+    await settle()
+  }
+
+  it('reaches the last page of a long list in one click', async () => {
+    await openReports(19147)
+    expect(lastRequest()).toMatchObject({ offset: 0, limit: 50 })
+    pageButton(383).click()
+    await settle()
+    expect(lastRequest()).toMatchObject({ offset: 19100, limit: 50 })
+    expect(host.querySelectorAll('.doc-table tbody tr')).toHaveLength(47)
+  })
+
+  it('keeps the first row on screen when the page size changes', async () => {
+    await openReports(19147)
+    pageButton(4).click() // rows 151-200
+    await settle()
+    const size = (n) =>
+      [...host.querySelectorAll('.pager-size .pager-num')].find(
+        (b) => b.textContent.trim() === String(n),
+      )
+    size(25).click()
+    await settle()
+    expect(lastRequest()).toMatchObject({ offset: 150, limit: 25 })
+    expect(pageButton(7).getAttribute('aria-current')).toBe('page')
+    size(100).click()
+    await settle()
+    expect(lastRequest()).toMatchObject({ offset: 100, limit: 100 })
+  })
+
+  it('shows no pager for a list that fits the smallest page', async () => {
+    await openReports(25)
+    expect(host.querySelectorAll('.doc-table tbody tr')).toHaveLength(25)
+    expect(host.querySelector('.pager')).toBeNull()
   })
 })
 
