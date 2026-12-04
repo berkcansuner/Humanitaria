@@ -364,7 +364,7 @@ defineExpose({ intro, finish })
   padding: 0 4px;
   margin: 0 1px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
