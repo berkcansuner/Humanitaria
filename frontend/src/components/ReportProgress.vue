@@ -61,6 +61,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { reportTypeLabel, sectorLabel } from '../utils/reportTypes.js'
+import { countryLabel } from '../utils/countryNames.js'
 import { formatPeriod } from '../utils/reportTitle.js'
 import { ledgerDate } from '../utils/sources.js'
 import { reportOutline, progressStage, elapsedClock } from '../utils/reportProgress.js'
@@ -141,7 +142,7 @@ const requestLine = computed(() => {
     : props.language
   return [
     reportTypeLabel(props.type, t),
-    props.country,
+    countryLabel(props.country, locale.value),
     sectorLabel(props.theme, t),
     period,
     language,

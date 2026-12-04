@@ -72,6 +72,7 @@ import { useI18n } from 'vue-i18n'
 import { ExternalLink, CornerUpLeft } from 'lucide-vue-next'
 import { safeUrl } from '../utils/parseSSE.js'
 import { isValidSource, summarizePublishers, ledgerDate, ledgerDay } from '../utils/sources.js'
+import { countryLabel } from '../utils/countryNames.js'
 
 const props = defineProps({
   sources: {
@@ -90,9 +91,9 @@ const validSources = computed(() => (props.sources || []).filter(isValidSource))
 const countLabel = computed(() => t('chat.sources.count', validSources.value.length))
 const publishers = computed(() => summarizePublishers(validSources.value))
 
-// A report: publisher · country.
+// A report: publisher · country, the country named in the interface language.
 function metaParts(src) {
-  return [src.source, src.country].filter(Boolean)
+  return [src.source, countryLabel(src.country, locale.value)].filter(Boolean)
 }
 </script>
 
