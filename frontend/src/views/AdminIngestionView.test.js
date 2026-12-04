@@ -177,6 +177,53 @@ describe('AdminIngestionView reports pager', () => {
   })
 })
 
+describe('AdminIngestionView database size', () => {
+  afterEach(() => {
+    app.unmount()
+    host.remove()
+    setLocale('en')
+  })
+
+  const item = () =>
+    [...host.querySelectorAll('.grid > div')].find(
+      (el) => el.querySelector('dt').textContent === 'Database size',
+    )
+
+  it('shows the size beside the plan quota and where ingest stops', async () => {
+    vi.mocked(getIngestStatus).mockResolvedValue({
+      ...status('cron'),
+      database: { size_mb: 396.2, quota_mb: 500, ingest_stop_mb: 460 },
+    })
+    await mount('cron', { keepStatus: true })
+    const dd = item().querySelector('dd')
+    expect(dd.firstChild.textContent.trim()).toBe('396 MB of 500 MB')
+    expect(dd.querySelector('.dd-note').textContent).toBe('Ingest stops at 460 MB')
+    setLocale('tr')
+    await nextTick()
+    const tr = [...host.querySelectorAll('.grid dt')].map((el) => el.textContent)
+    expect(tr).toContain('Veritabanı boyutu')
+  })
+
+  it('shows nothing where the size cannot be measured', async () => {
+    vi.mocked(getIngestStatus).mockResolvedValue({
+      ...status('cron'),
+      database: { size_mb: null, quota_mb: 500, ingest_stop_mb: 460 },
+    })
+    await mount('cron', { keepStatus: true })
+    expect(item()).toBeUndefined()
+  })
+
+  it('shows the run that the size limit stopped as a failed run', async () => {
+    const s = status('cron')
+    s.run.last_error = 'Ingest did not start: the database is at 461 MB'
+    vi.mocked(getIngestStatus).mockResolvedValue(s)
+    await mount('cron', { keepStatus: true })
+    expect(host.querySelector('.error-box').textContent).toContain(
+      'Ingest did not start: the database is at 461 MB',
+    )
+  })
+})
+
 describe('AdminIngestionView status', () => {
   afterEach(() => {
     app.unmount()

@@ -76,6 +76,24 @@
                     </template>
                   </dd>
                 </div>
+                <!-- The size the hosting plan counts, beside its quota: past the quota
+                   the database turns read-only, so ingest stops short of it. -->
+                <div v-if="database">
+                  <dt>{{ t('admin.status.database') }}</dt>
+                  <dd>
+                    {{
+                      t('admin.status.databaseValue', {
+                        size: formatNumber(Math.round(database.size_mb)),
+                        quota: formatNumber(database.quota_mb),
+                      })
+                    }}
+                    <span v-if="database.ingest_stop_mb > 0" class="dd-note">{{
+                      t('admin.status.databaseNote', {
+                        stop: formatNumber(database.ingest_stop_mb),
+                      })
+                    }}</span>
+                  </dd>
+                </div>
               </dl>
             </section>
 
@@ -255,6 +273,12 @@ const actionError = computed(() => {
 let pollTimer = null
 
 const run = computed(() => status.value?.run || {})
+// { size_mb, quota_mb, ingest_stop_mb }, shown only when the size could be measured
+// (not on local SQLite).
+const database = computed(() => {
+  const db = status.value?.database
+  return db && typeof db.size_mb === 'number' ? db : null
+})
 // The run source is a fixed server code (manual / cron / scheduled): translate the known
 // ones, show a future value as received.
 const runSource = computed(() => {
