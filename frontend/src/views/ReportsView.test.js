@@ -4,12 +4,13 @@ import { i18n } from '../i18n/index.js'
 import { setLocale } from '../i18n/locale.js'
 import { router } from '../router/index.js'
 import App from '../App.vue'
-import { getReportOptions, listReports, getReport } from '../utils/reportsApi.js'
+import { getReportOptions, getSectorCounts, listReports, getReport } from '../utils/reportsApi.js'
 import en from '../locales/en.json'
 import tr from '../locales/tr.json'
 
 vi.mock('../utils/reportsApi.js', () => ({
   getReportOptions: vi.fn(),
+  getSectorCounts: vi.fn(async () => ({ counts: null })),
   listReports: vi.fn(),
   getReport: vi.fn(),
   deleteReport: vi.fn(),
@@ -115,6 +116,64 @@ describe('ReportsView in two languages', () => {
     expect(descriptions).toEqual(Object.values(tr.reports.typeDescriptions))
     const sectors = [...host.querySelectorAll('.report-form select')[1].options].map((o) => o.text)
     expect(sectors).toEqual([tr.reports.form.allSectors, tr.reports.sectors.health])
+  })
+
+  describe('the sector list', () => {
+    const selects = () => [...host.querySelectorAll('.report-form select')]
+    const sectors = () => [...selects()[1].options].map((o) => o.value)
+    const choose = async (select, value) => {
+      select.value = value
+      select.dispatchEvent(new Event('change'))
+      await flush()
+    }
+
+    beforeEach(() => {
+      vi.mocked(getReportOptions).mockResolvedValue({
+        countries: ['Sudan', 'Türkiye'],
+        themes: ['Education', 'Health', 'Mine Action'],
+      })
+      vi.mocked(getSectorCounts).mockImplementation(async ({ country }) => ({
+        counts:
+          country === 'Sudan' ? { Education: 44, Health: 89, 'Mine Action': 2 } : { Health: 3 },
+      }))
+    })
+
+    it('holds every sector until a country is chosen, and says how it is narrowed', async () => {
+      await mount()
+      expect(sectors()).toEqual(['', 'Education', 'Health', 'Mine Action'])
+      expect(getSectorCounts).not.toHaveBeenCalled()
+      expect(text('#sector-hint')).toBe(
+        'Only sectors with at least 5 reports for the country and period are listed.',
+      )
+      expect(selects()[1].getAttribute('aria-describedby')).toBe('sector-hint')
+    })
+
+    it('leaves out the sectors with too few reports for the country and period', async () => {
+      await mount()
+      await choose(selects()[0], 'Sudan')
+      const asked = vi.mocked(getSectorCounts).mock.calls.at(-1)[0]
+      expect(asked.country).toBe('Sudan')
+      expect(asked.date_from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(asked.date_to).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(sectors()).toEqual(['', 'Education', 'Health'])
+    })
+
+    it('goes back to all sectors when the chosen one is not offered for a new country', async () => {
+      await mount()
+      await choose(selects()[0], 'Sudan')
+      await choose(selects()[1], 'Health')
+      expect(selects()[1].value).toBe('Health')
+      await choose(selects()[0], 'Türkiye')
+      expect(sectors()).toEqual([''])
+      expect(selects()[1].value).toBe('')
+    })
+
+    it('lists every sector when the counts cannot be had', async () => {
+      vi.mocked(getSectorCounts).mockResolvedValue({ counts: null })
+      await mount()
+      await choose(selects()[0], 'Sudan')
+      expect(sectors()).toEqual(['', 'Education', 'Health', 'Mine Action'])
+    })
   })
 
   it('"New report" closes the open report and puts the form in its place', async () => {

@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { getReportOptions, listReports, getReport, deleteReport } from './reportsApi.js'
+import {
+  getReportOptions,
+  getSectorCounts,
+  listReports,
+  getReport,
+  deleteReport,
+} from './reportsApi.js'
 
 vi.mock('./authStore.js', () => ({ handleSessionExpired: vi.fn() }))
 
@@ -47,6 +53,24 @@ describe('reports api client', () => {
     )
     await deleteReport('r1')
     expect(fetch).toHaveBeenCalledWith('/reports/r1', expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  it('getSectorCounts asks for a country and its period, leaving out an empty date', async () => {
+    const data = { counts: { Health: 12 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(data) }),
+    )
+    const result = await getSectorCounts({
+      country: 'Côte d’Ivoire',
+      date_from: '2026-09-04',
+      date_to: '',
+    })
+    expect(fetch).toHaveBeenCalledWith(
+      '/reports/sector-counts?country=C%C3%B4te+d%E2%80%99Ivoire&date_from=2026-09-04',
+      expect.objectContaining({ method: 'GET' }),
+    )
+    expect(result).toEqual(data)
   })
 
   it('on 401 triggers session-expiry handling', async () => {

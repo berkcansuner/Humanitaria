@@ -280,6 +280,7 @@
       "countryPlaceholder": "Select a country…",
       "sector": "Sector",
       "allSectors": "All sectors",
+      "sectorHint": "Only sectors with at least {n} reports for the country and period are listed.",
       "from": "From",
       "to": "To",
       "language": "Language",

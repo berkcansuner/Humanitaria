@@ -208,12 +208,20 @@
                 </label>
                 <label class="field">
                   <span class="field-label">{{ t('reports.form.sector') }}</span>
-                  <select v-model="form.theme" :disabled="generating">
+                  <select
+                    v-model="form.theme"
+                    :disabled="generating"
+                    aria-describedby="sector-hint"
+                  >
                     <option value="">{{ t('reports.form.allSectors') }}</option>
-                    <option v-for="th in themes" :key="th" :value="th">
+                    <option v-for="th in offeredThemes" :key="th" :value="th">
                       {{ sectorLabel(th, t) }}
                     </option>
                   </select>
+                  <!-- Why the list changes with the country and the dates. -->
+                  <span id="sector-hint" class="form-hint">
+                    {{ t('reports.form.sectorHint', { n: MIN_SECTOR_REPORTS }) }}
+                  </span>
                 </label>
               </div>
 
@@ -316,6 +324,7 @@ import { revealSource, returnToCite } from '../utils/sources.js'
 import { parseSSE } from '../utils/parseSSE.js'
 import { getReportOptions, listReports, getReport, deleteReport } from '../utils/reportsApi.js'
 import { REPORT_TYPES, reportTypeLabel, sectorLabel } from '../utils/reportTypes.js'
+import { MIN_SECTOR_REPORTS, useSectorChoices } from '../utils/sectorChoices.js'
 import { splitReportTitle, formatPeriod } from '../utils/reportTitle.js'
 import { copyWithSources } from '../utils/citationCopy.js'
 import { localIsoDay, minReportDate, maxReportDate } from '../utils/reportDateBounds.js'
@@ -357,6 +366,14 @@ const form = ref({
   date_from: '',
   date_to: '',
   language: locale.value,
+})
+
+// The sector list holds only sectors with enough reports for the form's country
+// and period. A chosen sector that a new country or period no longer offers goes
+// back to all sectors.
+const { offered: offeredThemes } = useSectorChoices(themes, () => form.value)
+watch(offeredThemes, (list) => {
+  if (form.value.theme && !list.includes(form.value.theme)) form.value.theme = ''
 })
 
 const current = ref(null) // a saved report as toCurrent() shapes it, or the one streaming
