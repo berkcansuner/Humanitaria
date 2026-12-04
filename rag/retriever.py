@@ -209,6 +209,21 @@ def fetch_document_chunks(doc_ids: List[str]) -> Dict[str, List[str]]:
     return out
 
 
+def count_documents_by_theme(filters: Optional[Dict[str, Any]]) -> Dict[str, int]:
+    """Documents under *filters* per theme, counted the way the theme filter finds
+    them: a document counts for its primary theme and for every theme in its list."""
+    clauses, params = build_sql_filter(filters)
+    where = " AND ".join([*clauses, "th <> ''"])
+    sql = text(f"""
+        SELECT th, count(DISTINCT doc_id) AS n
+        FROM chunks
+        CROSS JOIN LATERAL unnest(coalesce(themes, ARRAY[]::text[]) || theme) AS th
+        WHERE {where}
+        GROUP BY th""")
+    with connect() as conn:
+        return {r.th: r.n for r in conn.execute(sql, params)}
+
+
 def dedupe_by_document(docs: List[Document]) -> List[Document]:
     """Keep only the highest-ranked chunk per source document.
 

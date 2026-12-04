@@ -393,6 +393,32 @@ class TestReportEndpoints:
             r = _client().get("/reports/options")
         assert r.json()["countries"] == ["Sudan", "Yemen"]
 
+    def test_sector_counts_for_a_country_and_period(self):
+        with patch("api.routes.reports.sector_counts",
+                   return_value={"Health": 12, "Education": 2}) as counted:
+            r = _client().get("/reports/sector-counts", params={
+                "country": "Sudan", "date_from": "2026-09-04", "date_to": "2026-12-04"})
+        assert r.status_code == 200
+        assert r.json() == {"counts": {"Health": 12, "Education": 2}}
+        counted.assert_called_once_with("Sudan", "2026-09-04", "2026-12-04")
+
+    def test_sector_counts_unavailable_is_null_not_an_error(self):
+        # Local SQLite has no chunk table, and the database can be unreachable: the
+        # form then lists every sector, so the count must not fail the request.
+        with patch("api.routes.reports.sector_counts", side_effect=RuntimeError("no chunks")):
+            r = _client().get("/reports/sector-counts", params={"country": "Sudan"})
+        assert r.status_code == 200
+        assert r.json() == {"counts": None}
+
+    def test_sector_counts_reject_a_missing_country_or_a_bad_date(self):
+        with patch("api.routes.reports.sector_counts", return_value={}) as counted:
+            assert _client().get("/reports/sector-counts").status_code == 422
+            for bad in ("04.12.2026", "2026-02-30", "2026-12-04; DROP"):
+                r = _client().get("/reports/sector-counts",
+                                  params={"country": "Sudan", "date_from": bad})
+                assert r.status_code == 422, bad
+        counted.assert_not_called()
+
     def test_stream_error_logs_traceback(self, caplog):
         # The client only sees a generic error event, so the log must keep the stack.
         with patch("api.routes.reports.retrieve_for_report",

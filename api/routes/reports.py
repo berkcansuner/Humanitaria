@@ -12,7 +12,7 @@ from datetime import date
 from uuid import uuid4
 
 import anyio
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal, Optional
@@ -26,7 +26,9 @@ from rag.chain import build_report_chain
 from rag.rag_context import _build_context_and_sources
 from rag.citations import normalize_citations, normalize_table_delimiters
 from rag.report_pdf import render_report_pdf
-from rag.report_service import build_report_directive, report_title, retrieve_for_report
+from rag.report_service import (
+    build_report_directive, report_title, retrieve_for_report, sector_counts,
+)
 from api.routes.auth import get_current_user
 from api.routes.chat import (
     _BUSY_MESSAGE, _GENERIC_ERROR_MESSAGE, _astream_with_retry, _is_high_demand,
@@ -175,6 +177,39 @@ def _reading_event(docs: list, source_dicts: list) -> ServerSentEvent:
 async def report_options(user: dict = Depends(get_current_user)):
     countries = await anyio.to_thread.run_sync(_countries)
     return {"countries": countries, "themes": THEMES}
+
+
+_ISO_DAY = r"^\d{4}-\d{2}-\d{2}$"
+
+
+def _sector_counts(country: str, date_from: Optional[str], date_to: Optional[str]) -> Optional[dict]:
+    """Reports per sector for the form, or None when they cannot be counted (the
+    database is unreachable, or local SQLite with no chunk table): the form then
+    lists every sector, as it did before."""
+    try:
+        return sector_counts(country, date_from, date_to)
+    except Exception as exc:   # the form must never be blocked by the count
+        logger.warning("Sector counts unavailable: %s", exc)
+        return None
+
+
+@router.get("/reports/sector-counts")
+async def report_sector_counts(
+    country: str = Query(..., min_length=1, max_length=120),
+    date_from: Optional[str] = Query(None, pattern=_ISO_DAY),
+    date_to: Optional[str] = Query(None, pattern=_ISO_DAY),
+    user: dict = Depends(get_current_user),
+):
+    """How many reports each sector has for a country and period, so the form can
+    leave out the sectors with too few to write a report from."""
+    for day in (date_from, date_to):
+        if day is not None:
+            try:
+                date.fromisoformat(day)   # the pattern lets "2026-02-30" through
+            except ValueError:
+                raise HTTPException(status_code=422, detail="invalid date")
+    counts = await anyio.to_thread.run_sync(_sector_counts, country, date_from, date_to)
+    return {"counts": counts}
 
 
 @router.post("/reports/stream")
