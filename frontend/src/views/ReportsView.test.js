@@ -4,12 +4,19 @@ import { i18n } from '../i18n/index.js'
 import { setLocale } from '../i18n/locale.js'
 import { router } from '../router/index.js'
 import App from '../App.vue'
-import { getReportOptions, getSectorCounts, listReports, getReport } from '../utils/reportsApi.js'
+import {
+  getReportOptions,
+  getCountryCounts,
+  getSectorCounts,
+  listReports,
+  getReport,
+} from '../utils/reportsApi.js'
 import en from '../locales/en.json'
 import tr from '../locales/tr.json'
 
 vi.mock('../utils/reportsApi.js', () => ({
   getReportOptions: vi.fn(),
+  getCountryCounts: vi.fn(async () => ({ counts: null })),
   getSectorCounts: vi.fn(async () => ({ counts: null })),
   listReports: vi.fn(),
   getReport: vi.fn(),
@@ -142,10 +149,11 @@ describe('ReportsView in two languages', () => {
       await mount()
       expect(sectors()).toEqual(['', 'Education', 'Health', 'Mine Action'])
       expect(getSectorCounts).not.toHaveBeenCalled()
-      expect(text('#sector-hint')).toBe(
-        'Only sectors with at least 5 reports for the country and period are listed.',
+      expect(text('#scope-hint')).toBe(
+        'Only countries and sectors with at least 5 reports in the period are listed.',
       )
-      expect(selects()[1].getAttribute('aria-describedby')).toBe('sector-hint')
+      expect(selects()[0].getAttribute('aria-describedby')).toBe('scope-hint')
+      expect(selects()[1].getAttribute('aria-describedby')).toBe('scope-hint')
     })
 
     it('leaves out the sectors with too few reports for the country and period', async () => {
@@ -173,6 +181,68 @@ describe('ReportsView in two languages', () => {
       await mount()
       await choose(selects()[0], 'Sudan')
       expect(sectors()).toEqual(['', 'Education', 'Health', 'Mine Action'])
+    })
+  })
+
+  describe('the country list', () => {
+    const selects = () => [...host.querySelectorAll('.report-form select')]
+    const countries = () => [...selects()[0].options].map((o) => o.value)
+    const choose = async (select, value) => {
+      select.value = value
+      select.dispatchEvent(new Event('change'))
+      await flush()
+    }
+    const typeFrom = async (day) => {
+      const from = host.querySelector('.report-form .date-text')
+      from.value = day
+      from.dispatchEvent(new Event('input'))
+      from.dispatchEvent(new Event('blur'))
+      await flush()
+    }
+
+    beforeEach(() => {
+      vi.mocked(getReportOptions).mockResolvedValue({
+        countries: ['Cyprus', 'Sudan', 'Yemen'],
+        themes: ['Health'],
+      })
+    })
+    afterEach(() => {
+      vi.mocked(getCountryCounts).mockImplementation(async () => ({ counts: null }))
+    })
+
+    it('leaves out the countries with too few reports in the period', async () => {
+      vi.mocked(getCountryCounts).mockResolvedValue({
+        counts: { Cyprus: 2, Sudan: 244, Yemen: 5 },
+      })
+      await mount()
+      const asked = vi.mocked(getCountryCounts).mock.calls.at(-1)[0]
+      expect(asked.date_from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(asked.date_to).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(countries()).toEqual(['', 'Sudan', 'Yemen'])
+    })
+
+    it('lists every country when the counts cannot be had', async () => {
+      await mount()
+      expect(countries()).toEqual(['', 'Cyprus', 'Sudan', 'Yemen'])
+    })
+
+    it('lets go of the chosen country when a new period no longer offers it', async () => {
+      vi.mocked(getCountryCounts).mockResolvedValue({ counts: { Cyprus: 11, Sudan: 750 } })
+      await mount()
+      await choose(selects()[0], 'Cyprus')
+      expect(selects()[0].value).toBe('Cyprus')
+
+      vi.mocked(getCountryCounts).mockResolvedValue({ counts: { Cyprus: 2, Sudan: 244 } })
+      const to = host.querySelectorAll('.report-form .date-text')[1].value
+      const [d, m, y] = to.split('.').map(Number)
+      const earlier = new Date(y, m - 1, d - 30)
+      const pad = (n) => String(n).padStart(2, '0')
+      await typeFrom(
+        `${pad(earlier.getDate())}.${pad(earlier.getMonth() + 1)}.${earlier.getFullYear()}`,
+      )
+      expect(countries()).toEqual(['', 'Sudan'])
+      expect(selects()[0].value).toBe('')
+      expect(host.querySelector('.generate-btn').disabled).toBe(true)
     })
   })
 

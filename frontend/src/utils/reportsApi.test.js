@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   getReportOptions,
+  getCountryCounts,
   getSectorCounts,
   listReports,
   getReport,
@@ -68,6 +69,20 @@ describe('reports api client', () => {
     })
     expect(fetch).toHaveBeenCalledWith(
       '/reports/sector-counts?country=C%C3%B4te+d%E2%80%99Ivoire&date_from=2026-09-04',
+      expect.objectContaining({ method: 'GET' }),
+    )
+    expect(result).toEqual(data)
+  })
+
+  it('getCountryCounts asks for a period', async () => {
+    const data = { counts: { Sudan: 244 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(data) }),
+    )
+    const result = await getCountryCounts({ date_from: '2026-09-04', date_to: '2026-12-04' })
+    expect(fetch).toHaveBeenCalledWith(
+      '/reports/country-counts?date_from=2026-09-04&date_to=2026-12-04',
       expect.objectContaining({ method: 'GET' }),
     )
     expect(result).toEqual(data)

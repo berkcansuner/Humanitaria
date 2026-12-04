@@ -27,7 +27,7 @@ from rag.rag_context import _build_context_and_sources
 from rag.citations import normalize_citations, normalize_table_delimiters
 from rag.report_pdf import render_report_pdf
 from rag.report_service import (
-    build_report_directive, report_title, retrieve_for_report, sector_counts,
+    build_report_directive, country_counts, report_title, retrieve_for_report, sector_counts,
 )
 from api.routes.auth import get_current_user
 from api.routes.chat import (
@@ -182,15 +182,37 @@ async def report_options(user: dict = Depends(get_current_user)):
 _ISO_DAY = r"^\d{4}-\d{2}-\d{2}$"
 
 
-def _sector_counts(country: str, date_from: Optional[str], date_to: Optional[str]) -> Optional[dict]:
-    """Reports per sector for the form, or None when they cannot be counted (the
-    database is unreachable, or local SQLite with no chunk table): the form then
-    lists every sector, as it did before."""
+def _counts_or_none(count, *args) -> Optional[dict]:
+    """Report counts for the form, or None when they cannot be had (the database
+    is unreachable, or local SQLite with no chunk table): the form then lists
+    every country and sector, as it did before."""
     try:
-        return sector_counts(country, date_from, date_to)
+        return count(*args)
     except Exception as exc:   # the form must never be blocked by the count
-        logger.warning("Sector counts unavailable: %s", exc)
+        logger.warning("Report counts unavailable: %s", exc)
         return None
+
+
+def _real_days(*days: Optional[str]) -> None:
+    for day in days:
+        if day is not None:
+            try:
+                date.fromisoformat(day)   # the pattern lets "2026-02-30" through
+            except ValueError:
+                raise HTTPException(status_code=422, detail="invalid date")
+
+
+@router.get("/reports/country-counts")
+async def report_country_counts(
+    date_from: Optional[str] = Query(None, pattern=_ISO_DAY),
+    date_to: Optional[str] = Query(None, pattern=_ISO_DAY),
+    user: dict = Depends(get_current_user),
+):
+    """How many reports each country has in a period, so the form can leave out
+    the countries with too few to write a report from."""
+    _real_days(date_from, date_to)
+    counts = await anyio.to_thread.run_sync(_counts_or_none, country_counts, date_from, date_to)
+    return {"counts": counts}
 
 
 @router.get("/reports/sector-counts")
@@ -202,13 +224,9 @@ async def report_sector_counts(
 ):
     """How many reports each sector has for a country and period, so the form can
     leave out the sectors with too few to write a report from."""
-    for day in (date_from, date_to):
-        if day is not None:
-            try:
-                date.fromisoformat(day)   # the pattern lets "2026-02-30" through
-            except ValueError:
-                raise HTTPException(status_code=422, detail="invalid date")
-    counts = await anyio.to_thread.run_sync(_sector_counts, country, date_from, date_to)
+    _real_days(date_from, date_to)
+    counts = await anyio.to_thread.run_sync(
+        _counts_or_none, sector_counts, country, date_from, date_to)
     return {"counts": counts}
 
 

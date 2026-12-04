@@ -282,7 +282,7 @@
       "countryPlaceholder": "Bir ülke seçin…",
       "sector": "Sektör",
       "allSectors": "Tüm sektörler",
-      "sectorHint": "Yalnız seçilen ülke ve dönemde en az {n} raporu olan sektörler listelenir.",
+      "scopeHint": "Yalnız seçilen dönemde en az {n} raporu olan ülkeler ve sektörler listelenir.",
       "from": "Başlangıç",
       "to": "Bitiş",
       "language": "Rapor dili",

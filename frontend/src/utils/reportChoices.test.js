@@ -1,9 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { nextTick, reactive, ref } from 'vue'
-import { MIN_SECTOR_REPORTS, sectorsWithEnough, useSectorChoices } from './sectorChoices.js'
-import { getSectorCounts } from './reportsApi.js'
+import {
+  MIN_REPORTS,
+  withEnoughReports,
+  useCountryChoices,
+  useSectorChoices,
+} from './reportChoices.js'
+import { getCountryCounts, getSectorCounts } from './reportsApi.js'
 
-vi.mock('./reportsApi.js', () => ({ getSectorCounts: vi.fn() }))
+vi.mock('./reportsApi.js', () => ({ getCountryCounts: vi.fn(), getSectorCounts: vi.fn() }))
 
 const THEMES = ['Education', 'Health', 'Mine Action']
 const settle = async () => {
@@ -11,22 +16,22 @@ const settle = async () => {
   await nextTick()
 }
 
-describe('sectorsWithEnough', () => {
+describe('withEnoughReports', () => {
   it('keeps the sectors with at least five reports, in the list order', () => {
-    expect(MIN_SECTOR_REPORTS).toBe(5)
-    expect(sectorsWithEnough(THEMES, { Health: 89, Education: 5, 'Mine Action': 4 })).toEqual([
+    expect(MIN_REPORTS).toBe(5)
+    expect(withEnoughReports(THEMES, { Health: 89, Education: 5, 'Mine Action': 4 })).toEqual([
       'Education',
       'Health',
     ])
   })
 
   it('leaves out a sector with no reports at all', () => {
-    expect(sectorsWithEnough(THEMES, { Health: 12 })).toEqual(['Health'])
-    expect(sectorsWithEnough(THEMES, {})).toEqual([])
+    expect(withEnoughReports(THEMES, { Health: 12 })).toEqual(['Health'])
+    expect(withEnoughReports(THEMES, {})).toEqual([])
   })
 
   it('keeps every sector while the counts are not known', () => {
-    expect(sectorsWithEnough(THEMES, null)).toEqual(THEMES)
+    expect(withEnoughReports(THEMES, null)).toEqual(THEMES)
   })
 })
 
@@ -106,5 +111,63 @@ describe('useSectorChoices', () => {
     answers[0]({ counts: { Health: 89 } })
     await settle()
     expect(offered.value).toEqual(['Education'])
+  })
+})
+
+describe('useCountryChoices', () => {
+  const COUNTRIES = ['Cyprus', 'Sudan', 'Yemen']
+  let scope
+  beforeEach(() => {
+    vi.mocked(getCountryCounts).mockReset()
+    scope = reactive({ date_from: '', date_to: '' })
+  })
+
+  it('offers every country and asks nothing before the period is set', async () => {
+    const { offered } = useCountryChoices(ref(COUNTRIES), () => scope)
+    await settle()
+    expect(offered.value).toEqual(COUNTRIES)
+    expect(getCountryCounts).not.toHaveBeenCalled()
+  })
+
+  it('leaves out the countries with too few reports in the period', async () => {
+    vi.mocked(getCountryCounts).mockResolvedValue({ counts: { Cyprus: 2, Sudan: 244, Yemen: 5 } })
+    const { offered } = useCountryChoices(ref(COUNTRIES), () => scope)
+    Object.assign(scope, { date_from: '2026-09-04', date_to: '2026-12-04' })
+    await settle()
+    expect(getCountryCounts).toHaveBeenLastCalledWith({
+      date_from: '2026-09-04',
+      date_to: '2026-12-04',
+    })
+    expect(offered.value).toEqual(['Sudan', 'Yemen'])
+  })
+
+  it('keeps the list steady while a new period is counted, then follows it', async () => {
+    vi.mocked(getCountryCounts).mockResolvedValue({ counts: { Cyprus: 2, Sudan: 244 } })
+    const { offered } = useCountryChoices(ref(COUNTRIES), () => scope)
+    Object.assign(scope, { date_from: '2026-09-04', date_to: '2026-12-04' })
+    await settle()
+    expect(offered.value).toEqual(['Sudan'])
+
+    let answer
+    vi.mocked(getCountryCounts).mockReturnValue(new Promise((r) => (answer = r)))
+    scope.date_from = '2025-12-04'
+    await settle()
+    expect(offered.value).toEqual(['Sudan'])
+    answer({ counts: { Cyprus: 11, Sudan: 750 } })
+    await settle()
+    expect(offered.value).toEqual(['Cyprus', 'Sudan'])
+  })
+
+  it('offers every country when the counts cannot be had', async () => {
+    vi.mocked(getCountryCounts).mockResolvedValue({ counts: null })
+    const { offered } = useCountryChoices(ref(COUNTRIES), () => scope)
+    scope.date_to = '2026-12-04'
+    await settle()
+    expect(offered.value).toEqual(COUNTRIES)
+
+    vi.mocked(getCountryCounts).mockRejectedValue(new Error('offline'))
+    scope.date_to = '2026-12-03'
+    await settle()
+    expect(offered.value).toEqual(COUNTRIES)
   })
 })

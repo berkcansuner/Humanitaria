@@ -202,28 +202,29 @@
               <div class="field-grid">
                 <label class="field">
                   <span class="field-label">{{ t('reports.form.country') }}</span>
-                  <select v-model="form.country" required :disabled="generating">
+                  <select
+                    v-model="form.country"
+                    required
+                    :disabled="generating"
+                    aria-describedby="scope-hint"
+                  >
                     <option value="" disabled>{{ t('reports.form.countryPlaceholder') }}</option>
-                    <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
+                    <option v-for="c in offeredCountries" :key="c" :value="c">{{ c }}</option>
                   </select>
                 </label>
                 <label class="field">
                   <span class="field-label">{{ t('reports.form.sector') }}</span>
-                  <select
-                    v-model="form.theme"
-                    :disabled="generating"
-                    aria-describedby="sector-hint"
-                  >
+                  <select v-model="form.theme" :disabled="generating" aria-describedby="scope-hint">
                     <option value="">{{ t('reports.form.allSectors') }}</option>
                     <option v-for="th in offeredThemes" :key="th" :value="th">
                       {{ sectorLabel(th, t) }}
                     </option>
                   </select>
-                  <!-- Why the list changes with the country and the dates. -->
-                  <span id="sector-hint" class="form-hint">
-                    {{ t('reports.form.sectorHint', { n: MIN_SECTOR_REPORTS }) }}
-                  </span>
                 </label>
+                <!-- Why both lists change with the dates. -->
+                <p id="scope-hint" class="form-hint scope-hint">
+                  {{ t('reports.form.scopeHint', { n: MIN_REPORTS }) }}
+                </p>
               </div>
 
               <div class="field-grid field-grid--period">
@@ -326,7 +327,7 @@ import { revealSource, returnToCite } from '../utils/sources.js'
 import { parseSSE } from '../utils/parseSSE.js'
 import { getReportOptions, listReports, getReport, deleteReport } from '../utils/reportsApi.js'
 import { REPORT_TYPES, reportTypeLabel, sectorLabel } from '../utils/reportTypes.js'
-import { MIN_SECTOR_REPORTS, useSectorChoices } from '../utils/sectorChoices.js'
+import { MIN_REPORTS, useCountryChoices, useSectorChoices } from '../utils/reportChoices.js'
 import { splitReportTitle, formatPeriod } from '../utils/reportTitle.js'
 import { copyWithSources } from '../utils/citationCopy.js'
 import { localIsoDay, minReportDate, maxReportDate } from '../utils/reportDateBounds.js'
@@ -370,9 +371,14 @@ const form = ref({
   language: locale.value,
 })
 
-// The sector list holds only sectors with enough reports for the form's country
-// and period. A chosen sector that a new country or period no longer offers goes
-// back to all sectors.
+// The country list holds only countries with enough reports in the form's period,
+// and the sector list only sectors with enough for its country and period. A
+// chosen country or sector that a new period (or country) no longer offers is
+// let go: no country chosen, all sectors.
+const { offered: offeredCountries } = useCountryChoices(countries, () => form.value)
+watch(offeredCountries, (list) => {
+  if (form.value.country && !list.includes(form.value.country)) form.value.country = ''
+})
 const { offered: offeredThemes } = useSectorChoices(themes, () => form.value)
 watch(offeredThemes, (list) => {
   if (form.value.theme && !list.includes(form.value.theme)) form.value.theme = ''
@@ -1179,6 +1185,11 @@ function onCiteClick(e) {
 }
 .field-grid--period {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* One line under both selects, closer to them than a grid row apart. */
+.scope-hint {
+  grid-column: 1 / -1;
+  margin: calc(-1 * var(--space-2)) 0 0;
 }
 .field {
   display: flex;
