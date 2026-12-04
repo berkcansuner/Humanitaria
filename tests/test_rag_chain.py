@@ -277,3 +277,13 @@ def test_needs_recommendations_cite_the_gap_they_answer():
     assert "calls and asks the context documents themselves make" in low
     assert "shares or rankings" in low
 
+
+def test_the_indicator_table_goes_through_the_core_indicator_groups():
+    # Tables held 9 to 18 rows; a Sudan table left out plan funding and WFP's total reach
+    # although both were in the context.
+    from rag.chain import _INDICATOR_SYSTEM_PROMPT
+    low = _INDICATOR_SYSTEM_PROMPT.lower()
+    assert "go through every context document" in low
+    for group in ("people in need", "funding", "displacement", "nutrition", "outbreak", "people reached"):
+        assert group in low, group
+    assert "may be in the document's title" in low
