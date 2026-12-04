@@ -442,9 +442,60 @@ describe('ReportsView in two languages', () => {
       expect(tip('syr-tr')).toBe(syria.title)
       setLocale('tr')
       await flush()
-      expect(tip('syr-tr')).toBe(
-        'Syrian Arab Republic · 18.11.2025 - 18.11.2026 · Rapor dili: Türkçe',
-      )
+      expect(tip('syr-tr')).toBe('Suriye · 18.11.2025 - 18.11.2026 · Rapor dili: Türkçe')
+    })
+  })
+
+  describe('country names', () => {
+    const select = () => host.querySelector('.report-form select')
+    const options = () => [...select().options].slice(1).map((o) => [o.value, o.text.trim()])
+
+    beforeEach(() => {
+      vi.mocked(getReportOptions).mockResolvedValue({
+        countries: ['Chad', 'Cyprus', 'Sudan', 'Syrian Arab Republic'],
+        themes: ['Health'],
+      })
+    })
+
+    it('are in Turkish in the Turkish interface, in Turkish order, sent as indexed', async () => {
+      setLocale('tr')
+      await mount()
+      expect(options()).toEqual([
+        ['Chad', 'Çad'],
+        ['Cyprus', 'Kıbrıs'],
+        ['Sudan', 'Sudan'],
+        ['Syrian Arab Republic', 'Suriye'],
+      ])
+      select().value = 'Syrian Arab Republic'
+      select().dispatchEvent(new Event('change'))
+      await flush()
+      expect(vi.mocked(getSectorCounts).mock.calls.at(-1)[0].country).toBe('Syrian Arab Republic')
+    })
+
+    it('are as ReliefWeb writes them in English, and follow a language switch', async () => {
+      await mount()
+      expect(options().map(([, shown]) => shown)).toEqual([
+        'Chad',
+        'Cyprus',
+        'Sudan',
+        'Syrian Arab Republic',
+      ])
+      setLocale('tr')
+      await flush()
+      expect(options().map(([, shown]) => shown)).toEqual(['Çad', 'Kıbrıs', 'Sudan', 'Suriye'])
+    })
+
+    it('name a saved report and the open report in the interface language', async () => {
+      const saved = { ...SAVED, country: 'Syrian Arab Republic' }
+      vi.mocked(listReports).mockResolvedValue({ reports: [saved] })
+      vi.mocked(getReport).mockResolvedValue({ ...saved, content: '## Summary\n\nText.' })
+      setLocale('tr')
+      await mount('/reports?report=r1')
+      expect(text('.saved-name')).toBe('Suriye')
+      expect(text('.report-title-h')).toBe('Suriye')
+      setLocale('en')
+      await flush()
+      expect(text('.saved-name')).toBe('Syrian Arab Republic')
     })
   })
 

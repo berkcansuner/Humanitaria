@@ -209,7 +209,9 @@
                     aria-describedby="scope-hint"
                   >
                     <option value="" disabled>{{ t('reports.form.countryPlaceholder') }}</option>
-                    <option v-for="c in offeredCountries" :key="c" :value="c">{{ c }}</option>
+                    <option v-for="c in listedCountries" :key="c" :value="c">
+                      {{ countryLabel(c, locale) }}
+                    </option>
                   </select>
                 </label>
                 <label class="field">
@@ -328,6 +330,7 @@ import { parseSSE } from '../utils/parseSSE.js'
 import { getReportOptions, listReports, getReport, deleteReport } from '../utils/reportsApi.js'
 import { REPORT_TYPES, reportTypeLabel, sectorLabel } from '../utils/reportTypes.js'
 import { MIN_REPORTS, useCountryChoices, useSectorChoices } from '../utils/reportChoices.js'
+import { countryLabel, sortCountries } from '../utils/countryNames.js'
 import { splitReportTitle, formatPeriod } from '../utils/reportTitle.js'
 import { copyWithSources } from '../utils/citationCopy.js'
 import { localIsoDay, minReportDate, maxReportDate } from '../utils/reportDateBounds.js'
@@ -379,6 +382,8 @@ const { offered: offeredCountries } = useCountryChoices(countries, () => form.va
 watch(offeredCountries, (list) => {
   if (form.value.country && !list.includes(form.value.country)) form.value.country = ''
 })
+// Named and ordered in the interface language; the value sent stays the English name.
+const listedCountries = computed(() => sortCountries(offeredCountries.value, locale.value))
 const { offered: offeredThemes } = useSectorChoices(themes, () => form.value)
 watch(offeredThemes, (list) => {
   if (form.value.theme && !list.includes(form.value.theme)) form.value.theme = ''
@@ -459,7 +464,7 @@ function setDefaultDates() {
 // language. The stored title ("[Type —] Country · Sector · period", English labels)
 // is only the fallback for a row that lacks them.
 function shownCountry(r) {
-  return (r && r.country) || splitReportTitle(r && r.title).heading
+  return countryLabel((r && r.country) || splitReportTitle(r && r.title).heading, locale.value)
 }
 
 // The sector in the interface language; none ("All sectors") shows nothing.
