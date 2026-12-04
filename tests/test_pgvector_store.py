@@ -124,3 +124,21 @@ def test_fetch_document_chunks_returns_each_document_in_chunk_order(pg):
     assert fetch_document_chunks(["a", "missing"]) == {
         "a": ["a part 0", "a part 1", "a part 2", "a part 10"]}
     assert fetch_document_chunks([]) == {}
+
+
+def test_count_documents_by_theme_counts_each_document_once_per_theme(pg):
+    from ingestion.store import get_store
+    from rag import retriever
+    get_store().upsert_chunks([
+        # Two chunks of one document: one report, not two.
+        _chunk("a", 0, "a0", country="Sudan", theme="Health", themes=["Health", "Education"]),
+        _chunk("a", 1, "a1", country="Sudan", theme="Health", themes=["Health", "Education"]),
+        _chunk("b", 0, "b0", country="Sudan", theme="Health"),
+        _chunk("old", 0, "c", country="Sudan", theme="Health", date="2023-01-01", date_ts=20230101),
+        _chunk("dis", 0, "d", country="Sudan", theme="Health", doctype="disaster"),
+        _chunk("yem", 0, "e", country="Yemen", theme="Health"),
+        _chunk("none", 0, "f", country="Sudan"),
+    ], [[1, 0, 0]] * 7)
+    counts = retriever.count_documents_by_theme(
+        {"country": "Sudan", "doctype": "report", "date": {"$gte": "2024-01-01"}})
+    assert counts == {"Health": 2, "Education": 1}

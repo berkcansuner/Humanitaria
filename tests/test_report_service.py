@@ -174,3 +174,14 @@ class TestBuildFilters:
             "theme": "Health",
             "date": {"$gte": "2026-01-01", "$lte": "2026-06-30"},
         }
+
+
+class TestSectorCounts:
+    def test_counts_under_the_filters_a_report_would_use(self):
+        # Same country, doctype and period as retrieve_for_report, with no sector:
+        # a sector the form offers is one a report on it can find documents for.
+        from rag.report_service import sector_counts
+        with patch("rag.report_service.count_documents_by_theme",
+                   return_value={"Health": 7}) as counted:
+            assert sector_counts("Sudan", "2026-09-04", "2026-12-04") == {"Health": 7}
+        counted.assert_called_once_with(_build_filters("Sudan", None, "2026-09-04", "2026-12-04"))
