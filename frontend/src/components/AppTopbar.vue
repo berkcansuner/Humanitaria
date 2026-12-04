@@ -8,7 +8,6 @@
       <HandMark :size="30" :radius="9" solid />
       <div class="brand-text">
         <h1 class="brand-title">Humanitaria</h1>
-        <span v-if="context" class="brand-sub">{{ context }}</span>
       </div>
     </router-link>
     <nav class="app-nav" :aria-label="t('chat.topbar.nav')">
@@ -35,11 +34,6 @@ import { House } from 'lucide-vue-next'
 import HandMark from '../marketing/HandMark.vue'
 import UserMenu from './UserMenu.vue'
 import LanguageSwitcher from './LanguageSwitcher.vue'
-
-defineProps({
-  // Small line under the brand naming the screen ("M&E Reports", "Settings").
-  context: { type: String, default: '' },
-})
 
 const { t } = useI18n()
 </script>
@@ -82,15 +76,6 @@ const { t } = useI18n()
   letter-spacing: -0.02em;
   color: var(--color-text);
   white-space: nowrap;
-}
-
-.brand-sub {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .app-nav {
@@ -167,8 +152,7 @@ const { t } = useI18n()
   flex: 1;
 }
 /* The brand sits over the 288px sidebar: exactly the sidebar's width less the
-   bar's 16px padding, on every screen. The subtitle fits inside it (longest:
-   "M&E Reports"), and the Chat · Reports switch starts
+   bar's 16px padding, on every screen, so the Chat · Reports switch starts
    just past the sidebar edge, in the same place everywhere. */
 @media (min-width: 641px) {
   .brand {
@@ -180,9 +164,6 @@ const { t } = useI18n()
 @media (max-width: 640px) {
   .app-topbar {
     padding: 0 var(--space-3);
-  }
-  .brand-sub {
-    display: none;
   }
   .app-nav {
     margin-left: var(--space-2);

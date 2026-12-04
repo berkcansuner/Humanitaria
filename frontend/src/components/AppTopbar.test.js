@@ -23,7 +23,7 @@ async function mount() {
   await router.push('/reports')
   host = document.createElement('div')
   document.body.appendChild(host)
-  app = createApp(AppTopbar, { context: 'M&E Reports' })
+  app = createApp(AppTopbar)
   app.use(router).use(i18n)
   app.mount(host)
   await nextTick()

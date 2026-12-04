@@ -1,6 +1,6 @@
 <template>
   <div class="reports-app">
-    <AppTopbar :context="t('reports.topbar')" />
+    <AppTopbar />
 
     <div :class="['reports-body', { 'has-main': mainPane }]">
       <aside class="reports-aside">

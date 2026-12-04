@@ -1,6 +1,6 @@
 <template>
   <div class="settings">
-    <AppTopbar :context="t('titles.settings')" />
+    <AppTopbar />
 
     <main class="content">
       <section class="card">
