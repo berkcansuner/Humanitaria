@@ -43,11 +43,41 @@ def get_state() -> dict:
     return asdict(_state)
 
 
+def database_size() -> dict:
+    """The database's size beside the plan's quota and the size at which ingest
+    stops, for the admin panel: ``size_mb`` is None when it cannot be measured
+    (SQLite, or the database is unreachable)."""
+    settings = get_settings()
+    size = None
+    try:
+        from rag.db import database_size_mb
+        size = database_size_mb()
+    except Exception as exc:   # a size that cannot be read never blocks an ingest
+        logger.warning("Database size unavailable: %s", exc)
+    return {"size_mb": None if size is None else round(size, 1),
+            "quota_mb": settings.DB_QUOTA_MB, "ingest_stop_mb": settings.INGEST_STOP_DB_MB}
+
+
+def size_block() -> Optional[str]:
+    """Why an ingest must not start, or None when it may: the database has
+    reached INGEST_STOP_DB_MB. Past the plan's quota the host makes the database
+    read-only, which stops chats and reports being saved, so ingest stops short
+    of it and says so."""
+    db = database_size()
+    stop = db["ingest_stop_mb"]
+    if stop <= 0 or db["size_mb"] is None or db["size_mb"] < stop:
+        return None
+    return (f"Ingest did not start: the database is at {db['size_mb']:.0f} MB, and ingest stops at "
+            f"{stop} MB to stay under the {db['quota_mb']} MB plan quota. Lower "
+            "RETENTION_PER_COUNTRY_CAP or free space, then run it again.")
+
+
 def run_ingest_once(source: str) -> bool:
     """Run one incremental ingest. Returns False immediately if a run is already
     in progress (no overlap); True once this call has run (success or handled
     error). The watermark is not advanced when the run raises, and never past a
-    document that failed or was left beyond the run's limit.
+    document that failed or was left beyond the run's limit. A database at its
+    size limit (size_block) ends the run before it fetches anything.
     """
     if not _lock.acquire(blocking=False):
         return False
@@ -57,6 +87,11 @@ def run_ingest_once(source: str) -> bool:
         _state.started_at = datetime.now(timezone.utc).isoformat()
         _state.finished_at = None
         _state.last_error = None
+        blocked = size_block()
+        if blocked:
+            _state.last_error = blocked
+            logger.error("%s (source=%s)", blocked, source)
+            return True
         run_start = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         # Reading (and later saving) the DB-stored watermark is also the daily DB
         # activity that keeps a free-tier Supabase project from pausing.

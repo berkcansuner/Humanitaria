@@ -90,6 +90,13 @@ def main():
         from ingestion.client import ReliefWebClient
         args.country = ReliefWebClient().list_country_codes()
         logger.info("--all-countries: resolved %d ISO3 codes from ReliefWeb", len(args.country))
+    # The same stop as the nightly run: no ingest into a database at its size limit.
+    from ingestion import runner
+    blocked = runner.size_block()
+    if blocked:
+        logger.error(blocked)
+        sys.exit(3)
+    logger.info("Database size before: %s", runner.database_size())
     date_from = _resolve_date_from(args.date_from, get_settings().INGEST_LOOKBACK_YEARS)
     if date_from and not args.date_from:
         logger.info("No --date-from given; applying freshness floor %s "
@@ -112,6 +119,7 @@ def main():
         all_stats = run_pipeline(limit=args.limit, force=args.force, endpoints=args.endpoints,
                                  date_from=date_from, skip_existing=args.skip_existing)
     _print_summary(all_stats)
+    logger.info("Database size after: %s", runner.database_size())
     total_failed = sum(s.failed for s in all_stats.values())
     total_succeeded = sum(s.succeeded for s in all_stats.values())
     if total_failed > 0 and total_succeeded > 0:

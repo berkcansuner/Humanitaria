@@ -55,6 +55,7 @@ async def ingest_status(request: Request, admin: dict = Depends(get_admin_user))
         "chunk_count": counts.get("chunks"),
         "document_count": counts.get("documents"),
         "vector_count_error": vector_error,
+        "database": await anyio.to_thread.run_sync(runner.database_size),
         "run": runner.get_state(),
     }
 
@@ -118,7 +119,8 @@ async def cron_ingest(x_cron_token: str = Header(default="", alias="X-Cron-Token
     free-tier 15-min idle window, and its outcome lands in the admin status panel.
     Gated by ``INGEST_TRIGGER_TOKEN`` (constant-time compare); 403 if the token is
     unset or mismatched. Not session-gated — automation has no cookie. The
-    session-cookie UI trigger (/ingest/trigger) is unaffected."""
+    session-cookie UI trigger (/ingest/trigger) is unaffected. 507 when the database
+    has reached its size limit (runner.size_block): nothing is started."""
     token = get_settings().INGEST_TRIGGER_TOKEN
     if not token or not secrets.compare_digest(x_cron_token or "", token):
         raise HTTPException(status_code=403, detail="Invalid or missing cron token")
@@ -127,6 +129,11 @@ async def cron_ingest(x_cron_token: str = Header(default="", alias="X-Cron-Token
             status_code=409,
             content={"status": "already-running", "run": runner.get_state()},
         )
+    # A database at its size limit: say so in the response, so the workflow fails and
+    # GitHub mails its owner, instead of a 202 for a run that ends at once.
+    blocked = await anyio.to_thread.run_sync(runner.size_block)
+    if blocked:
+        return JSONResponse(status_code=507, content={"status": "database-full", "detail": blocked})
     task = asyncio.create_task(anyio.to_thread.run_sync(runner.run_ingest_once, "cron"))
     _bg_tasks.add(task)
     task.add_done_callback(_bg_tasks.discard)

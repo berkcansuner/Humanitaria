@@ -56,7 +56,8 @@ jobs:
 
       - name: Trigger the ingest
         # 202 = started, 409 = a run is already going (both fine).
-        # 403 = token mismatch (no retry). 429 / 5xx / network error = wait and retry.
+        # 403 = token mismatch (no retry). 507 = the database is at its size limit, the
+        # ingest did not start (no retry). 429 / other 5xx / network error = wait and retry.
         run: |
           for attempt in 1 2 3 4 5 6; do
             code=$(curl -s -o body.txt -w '%{http_code}' --max-time 60 -X POST \
@@ -66,6 +67,7 @@ jobs:
             case "$code" in
               202|409) exit 0 ;;
               403) echo "::error::Token rejected: the repo secret and Render's INGEST_TRIGGER_TOKEN differ."; exit 1 ;;
+              507) echo "::error::The database is at its size limit: the ingest did not start. See the admin panel."; exit 1 ;;
               429|5*|000) sleep 60 ;;
               *) echo "::error::Unexpected status $code."; exit 1 ;;
             esac
