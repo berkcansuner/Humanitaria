@@ -130,6 +130,25 @@ describe('ReportsView in two languages', () => {
     expect(document.activeElement.classList.contains('form-title')).toBe(true)
   })
 
+  // Design scan 2026-12-04: "Humanitaria" (h1) was followed by "Saved reports" as an
+  // h3. A screen reader's heading list must not skip a level.
+  it('never skips a heading level, with a report open or the form', async () => {
+    const skips = () => {
+      const levels = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) =>
+        Number(h.tagName[1]),
+      )
+      return levels.filter((l, i) => i > 0 && l > levels[i - 1] + 1)
+    }
+    vi.mocked(listReports).mockResolvedValue({ reports: [SAVED] })
+    vi.mocked(getReport).mockResolvedValue({ ...SAVED, content: '## Summary\n\nText.' })
+    await mount('/reports?report=r1')
+    expect(host.querySelector('.saved-title-h').tagName).toBe('H2')
+    expect(skips()).toEqual([])
+    host.querySelector('.new-report-btn').click()
+    await flush()
+    expect(skips()).toEqual([])
+  })
+
   it('offers copy and PDF on an open report, and no series actions', async () => {
     vi.mocked(listReports).mockResolvedValue({ reports: [SAVED] })
     vi.mocked(getReport).mockResolvedValue({ ...SAVED, content: '## Summary\n\nText.' })

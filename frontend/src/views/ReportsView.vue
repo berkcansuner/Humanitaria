@@ -12,7 +12,7 @@
         </button>
 
         <div class="saved">
-          <h3 class="saved-title-h">{{ t('reports.saved.title') }}</h3>
+          <h2 class="saved-title-h">{{ t('reports.saved.title') }}</h2>
           <p v-if="generating" class="form-hint">
             {{ t('reports.saved.waitWhileGenerating') }}
           </p>
