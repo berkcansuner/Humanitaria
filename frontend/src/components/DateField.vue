@@ -1,8 +1,8 @@
 <template>
   <!-- A day typed and shown as day.month.year in every browser (a native date input
        follows the browser's locale: "08/25/2026" in US English). The calendar button
-       opens the browser's own picker on a hidden native input. -->
-  <span :class="['date-field', { invalid, disabled }]">
+       opens a month to pick the day from. -->
+  <span ref="field" :class="['date-field', { invalid, disabled }]">
     <input
       :id="id"
       v-model="text"
@@ -17,33 +17,34 @@
       @keydown.enter="commit"
     />
     <button
+      ref="pickButton"
       type="button"
       class="date-pick"
       :disabled="disabled"
       :aria-label="t('dateField.choose')"
-      @click="openPicker"
+      aria-haspopup="dialog"
+      :aria-expanded="open ? 'true' : 'false'"
+      @click="toggle"
     >
       <CalendarDays :size="16" aria-hidden="true" />
     </button>
-    <input
-      ref="native"
-      class="date-native"
-      type="date"
-      tabindex="-1"
-      aria-hidden="true"
-      :value="modelValue"
-      :min="min || undefined"
-      :max="max || undefined"
-      :disabled="disabled"
-      @change="onNative"
+    <CalendarPopover
+      v-if="open"
+      :class="['date-calendar', { above: place.above, 'to-right': place.toRight }]"
+      :model-value="modelValue"
+      :min="min"
+      :max="max"
+      @select="onSelect"
+      @close="close"
     />
   </span>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays } from 'lucide-vue-next'
+import CalendarPopover from './CalendarPopover.vue'
 import { isoDate, parseDayMonthYear } from '../utils/isoDate.js'
 
 const props = defineProps({
@@ -59,7 +60,13 @@ const { t } = useI18n()
 const shown = (iso) => (iso ? isoDate(iso) : '')
 const text = ref(shown(props.modelValue))
 const invalid = ref(false)
-const native = ref(null)
+const field = ref(null)
+const pickButton = ref(null)
+const open = ref(false)
+// Where the calendar opens: under the field from its left edge, unless that would
+// run off the window, then above it or from its right edge.
+const place = ref({ above: false, toRight: false })
+const CALENDAR = { width: 280, height: 320, gap: 6 }
 
 watch(
   () => props.modelValue,
@@ -90,21 +97,48 @@ function commit() {
   if (iso !== props.modelValue) emit('update:modelValue', iso)
 }
 
-function onNative(e) {
-  if (e.target.value) emit('update:modelValue', e.target.value)
+function toggle() {
+  if (open.value) {
+    open.value = false
+    return
+  }
+  const box = field.value.getBoundingClientRect()
+  const room = CALENDAR.height + CALENDAR.gap
+  place.value = {
+    above: box.bottom + room > window.innerHeight && box.top - room > 0,
+    toRight: box.left + CALENDAR.width > window.innerWidth - 8 && box.right - CALENDAR.width > 8,
+  }
+  open.value = true
 }
 
-function openPicker() {
-  const el = native.value
-  if (!el) return
-  try {
-    el.showPicker()
-  } catch {
-    // An engine without showPicker: the native input takes the click itself.
-    el.focus()
-    el.click()
-  }
+// Closing by choice (a day, Escape) hands the keyboard back to the calendar button.
+function close() {
+  open.value = false
+  nextTick(() => pickButton.value?.focus())
 }
+
+function onSelect(iso) {
+  if (iso !== props.modelValue) emit('update:modelValue', iso)
+  close()
+}
+
+// A press anywhere outside the field closes the calendar and leaves focus where
+// the press put it.
+function onOutsidePress(e) {
+  if (field.value && !field.value.contains(e.target)) open.value = false
+}
+watch(open, (isOpen) => {
+  if (isOpen) document.addEventListener('pointerdown', onOutsidePress, true)
+  else document.removeEventListener('pointerdown', onOutsidePress, true)
+})
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePress, true))
+// A field that goes disabled (a report starts generating) drops its calendar.
+watch(
+  () => props.disabled,
+  (off) => {
+    if (off) open.value = false
+  },
+)
 </script>
 
 <style scoped>
@@ -171,16 +205,19 @@ function openPicker() {
   color: var(--color-muted);
   cursor: not-allowed;
 }
-/* Rendered (showPicker needs that) but out of sight, under the button. */
-.date-native {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 36px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
+/* The calendar hangs 6px under the field from its left edge; `above` and
+   `to-right` (set when it opens) turn it where the window has no room. */
+.date-calendar {
+  top: calc(100% + 6px);
+  left: -1px;
+}
+.date-calendar.above {
+  top: auto;
+  bottom: calc(100% + 6px);
+  --cal-from: 4px;
+}
+.date-calendar.to-right {
+  left: auto;
+  right: -1px;
 }
 </style>

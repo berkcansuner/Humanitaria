@@ -18,7 +18,9 @@
   },
   "dateField": {
     "placeholder": "gg.aa.yyyy",
-    "choose": "Takvimden tarih seç"
+    "choose": "Takvimden tarih seç",
+    "prevMonth": "Önceki ay",
+    "nextMonth": "Sonraki ay"
   },
   "lang": {
     "buttonLabel": "{code} – Dil: {name}",
