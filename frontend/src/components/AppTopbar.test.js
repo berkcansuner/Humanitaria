@@ -69,7 +69,9 @@ describe('AppTopbar', () => {
     const order = [...host.querySelector('.app-topbar').children].map((el) => el.className)
     const at = (cls) => order.findIndex((c) => c.split(' ').includes(cls))
     expect(at('app-nav')).toBeLessThan(at('home-link'))
-    expect(at('home-link')).toBeLessThan(at('lang-switcher'))
+    // The account menu and the language are at the foot of the left column.
+    expect(at('lang-switcher')).toBe(-1)
+    expect(host.querySelector('.user-menu')).toBeNull()
   })
 
   it('reaches the landing page in one click, and keeps Chat in the app nav', async () => {
@@ -97,5 +99,21 @@ describe('the app screens', () => {
     for (const [path, source] of Object.entries(views)) {
       expect(source, path).toMatch(/<AppTopbar[\s>]/)
     }
+  })
+
+  // The account menu and the language sit at the foot of the left column on every
+  // screen: in the sidebar where there is one, in a narrow rail where there is not.
+  it('all have the account bar in their left column', () => {
+    const sidebar = import.meta.glob('./Sidebar.vue', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })['./Sidebar.vue']
+    const view = (name) => views[`../views/${name}.vue`]
+    expect(view('ChatView')).toMatch(/<Sidebar[\s>]/)
+    expect(sidebar).toMatch(/<AccountBar variant="sidebar"/)
+    expect(view('ReportsView')).toMatch(/<AccountBar variant="sidebar"/)
+    expect(view('SettingsView')).toMatch(/<AppRailLayout[\s>]/)
+    expect(view('AdminIngestionView')).toMatch(/<AppRailLayout[\s>]/)
   })
 })

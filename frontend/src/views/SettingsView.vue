@@ -2,192 +2,194 @@
   <div class="settings">
     <AppTopbar />
 
-    <main class="content">
-      <section class="card">
-        <div class="card-head">
-          <h2>{{ t('settings.profile.title') }}</h2>
-        </div>
-        <dl class="grid">
-          <div>
-            <dt>{{ t('settings.profile.email') }}</dt>
-            <dd>{{ auth.user?.email }}</dd>
+    <AppRailLayout>
+      <main class="content">
+        <section class="card">
+          <div class="card-head">
+            <h2>{{ t('settings.profile.title') }}</h2>
           </div>
-          <div>
-            <dt>{{ t('settings.profile.signIn') }}</dt>
-            <dd>
-              {{
-                auth.user?.auth_provider === 'google'
-                  ? t('settings.profile.providerGoogle')
-                  : t('settings.profile.providerPassword')
-              }}
-            </dd>
-          </div>
-        </dl>
-        <form class="form-col" @submit.prevent="saveName">
-          <label class="field">
-            <span>{{ t('settings.profile.name') }}</span>
-            <input
-              v-model="nameInput"
-              type="text"
-              maxlength="100"
-              required
-              :aria-invalid="nameInvalid ? 'true' : undefined"
-              :aria-describedby="nameInvalid ? 'name-error' : undefined"
-            />
-          </label>
-          <button class="primary-btn" type="submit" :disabled="savingName || !nameDirty">
-            {{ savingName ? t('settings.profile.saving') : t('common.save') }}
-          </button>
-        </form>
-        <p v-if="nameSaved" class="ok-note" role="status">{{ t('settings.profile.saved') }}</p>
-        <p v-if="nameError" id="name-error" class="error-box" role="alert">{{ nameError }}</p>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <h2>{{ t('settings.appearance.title') }}</h2>
-        </div>
-        <div class="theme-seg" role="radiogroup" :aria-label="t('settings.appearance.theme')">
-          <button
-            v-for="opt in ['light', 'dark']"
-            :key="opt"
-            type="button"
-            role="radio"
-            :aria-checked="theme === opt ? 'true' : 'false'"
-            :class="['seg-btn', { active: theme === opt }]"
-            @click="pickTheme(opt)"
-          >
-            <Sun v-if="opt === 'light'" :size="15" />
-            <Moon v-else :size="15" />
-            {{ opt === 'light' ? t('settings.appearance.light') : t('settings.appearance.dark') }}
-          </button>
-        </div>
-      </section>
-
-      <section v-if="auth.user?.has_password" class="card">
-        <div class="card-head">
-          <h2>{{ t('settings.password.title') }}</h2>
-        </div>
-        <form class="form-col" novalidate @submit.prevent="submitPassword">
-          <label class="field">
-            <span>{{ t('settings.password.current') }}</span>
-            <input
-              ref="currentPwEl"
-              v-model="currentPw"
-              type="password"
-              autocomplete="current-password"
-              required
-              v-bind="pwA11y('current')"
-            />
-          </label>
-          <label class="field">
-            <span>{{ t('settings.password.new') }}</span>
-            <input
-              ref="newPwEl"
-              v-model="newPw"
-              type="password"
-              minlength="8"
-              maxlength="72"
-              autocomplete="new-password"
-              required
-              v-bind="pwA11y('new')"
-            />
-          </label>
-          <label class="field">
-            <span>{{ t('settings.password.repeat') }}</span>
-            <input
-              ref="newPw2El"
-              v-model="newPw2"
-              type="password"
-              autocomplete="new-password"
-              required
-              v-bind="pwA11y('repeat')"
-            />
-          </label>
-          <button class="primary-btn" type="submit" :disabled="changingPw">
-            {{ changingPw ? t('settings.password.submitting') : t('settings.password.submit') }}
-          </button>
-        </form>
-        <p v-if="pwChanged" class="ok-note" role="status">{{ t('settings.password.changed') }}</p>
-        <p v-if="pwError" id="pw-error" class="error-box" role="alert">{{ pwError }}</p>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <h2>{{ t('settings.delete.title') }}</h2>
-        </div>
-        <p class="muted">{{ t('settings.delete.warning') }}</p>
-        <button
-          ref="deleteTriggerBtn"
-          class="danger-quiet-btn"
-          type="button"
-          @click="openDeleteModal"
-        >
-          {{ t('settings.delete.trigger') }}
-        </button>
-      </section>
-
-      <div v-if="showDelete" class="modal-backdrop" @click.self="closeDeleteModal">
-        <div
-          class="modal"
-          role="dialog"
-          aria-modal="true"
-          :aria-label="t('settings.delete.dialogLabel')"
-          @keydown="onModalKeydown"
-        >
-          <h3>{{ t('settings.delete.dialogTitle') }}</h3>
-          <p class="muted">
-            {{
-              auth.user?.has_password
-                ? t('settings.delete.bodyPassword')
-                : t('settings.delete.bodyEmail')
-            }}
-          </p>
-          <form class="form-col" novalidate @submit.prevent="confirmDelete">
-            <label v-if="auth.user?.has_password" class="field">
-              <span>{{ t('auth.password') }}</span>
+          <dl class="grid">
+            <div>
+              <dt>{{ t('settings.profile.email') }}</dt>
+              <dd>{{ auth.user?.email }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('settings.profile.signIn') }}</dt>
+              <dd>
+                {{
+                  auth.user?.auth_provider === 'google'
+                    ? t('settings.profile.providerGoogle')
+                    : t('settings.profile.providerPassword')
+                }}
+              </dd>
+            </div>
+          </dl>
+          <form class="form-col" @submit.prevent="saveName">
+            <label class="field">
+              <span>{{ t('settings.profile.name') }}</span>
               <input
-                ref="deleteInputEl"
-                v-model="deleteConfirm"
+                v-model="nameInput"
+                type="text"
+                maxlength="100"
+                required
+                :aria-invalid="nameInvalid ? 'true' : undefined"
+                :aria-describedby="nameInvalid ? 'name-error' : undefined"
+              />
+            </label>
+            <button class="primary-btn" type="submit" :disabled="savingName || !nameDirty">
+              {{ savingName ? t('settings.profile.saving') : t('common.save') }}
+            </button>
+          </form>
+          <p v-if="nameSaved" class="ok-note" role="status">{{ t('settings.profile.saved') }}</p>
+          <p v-if="nameError" id="name-error" class="error-box" role="alert">{{ nameError }}</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>{{ t('settings.appearance.title') }}</h2>
+          </div>
+          <div class="theme-seg" role="radiogroup" :aria-label="t('settings.appearance.theme')">
+            <button
+              v-for="opt in ['light', 'dark']"
+              :key="opt"
+              type="button"
+              role="radio"
+              :aria-checked="theme === opt ? 'true' : 'false'"
+              :class="['seg-btn', { active: theme === opt }]"
+              @click="pickTheme(opt)"
+            >
+              <Sun v-if="opt === 'light'" :size="15" />
+              <Moon v-else :size="15" />
+              {{ opt === 'light' ? t('settings.appearance.light') : t('settings.appearance.dark') }}
+            </button>
+          </div>
+        </section>
+
+        <section v-if="auth.user?.has_password" class="card">
+          <div class="card-head">
+            <h2>{{ t('settings.password.title') }}</h2>
+          </div>
+          <form class="form-col" novalidate @submit.prevent="submitPassword">
+            <label class="field">
+              <span>{{ t('settings.password.current') }}</span>
+              <input
+                ref="currentPwEl"
+                v-model="currentPw"
                 type="password"
                 autocomplete="current-password"
                 required
-                :aria-invalid="deleteInvalid ? 'true' : undefined"
-                :aria-describedby="deleteInvalid ? 'delete-error' : undefined"
+                v-bind="pwA11y('current')"
               />
             </label>
-            <label v-else class="field">
-              <span>{{ t('settings.profile.email') }}</span>
+            <label class="field">
+              <span>{{ t('settings.password.new') }}</span>
               <input
-                ref="deleteInputEl"
-                v-model="deleteConfirm"
-                type="email"
+                ref="newPwEl"
+                v-model="newPw"
+                type="password"
+                minlength="8"
+                maxlength="72"
+                autocomplete="new-password"
                 required
-                :aria-invalid="deleteInvalid ? 'true' : undefined"
-                :aria-describedby="deleteInvalid ? 'delete-error' : undefined"
+                v-bind="pwA11y('new')"
               />
             </label>
-            <p v-if="deleteError" id="delete-error" class="error-box" role="alert">
-              {{ deleteError }}
-            </p>
-            <div class="modal-actions">
-              <button
-                ref="cancelBtnEl"
-                class="ghost-btn"
-                type="button"
-                :disabled="deleting"
-                @click="closeDeleteModal"
-              >
-                {{ t('common.cancel') }}
-              </button>
-              <button ref="confirmBtnEl" class="danger-btn" type="submit" :disabled="deleting">
-                {{ deleting ? t('settings.delete.deleting') : t('settings.delete.confirm') }}
-              </button>
-            </div>
+            <label class="field">
+              <span>{{ t('settings.password.repeat') }}</span>
+              <input
+                ref="newPw2El"
+                v-model="newPw2"
+                type="password"
+                autocomplete="new-password"
+                required
+                v-bind="pwA11y('repeat')"
+              />
+            </label>
+            <button class="primary-btn" type="submit" :disabled="changingPw">
+              {{ changingPw ? t('settings.password.submitting') : t('settings.password.submit') }}
+            </button>
           </form>
+          <p v-if="pwChanged" class="ok-note" role="status">{{ t('settings.password.changed') }}</p>
+          <p v-if="pwError" id="pw-error" class="error-box" role="alert">{{ pwError }}</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>{{ t('settings.delete.title') }}</h2>
+          </div>
+          <p class="muted">{{ t('settings.delete.warning') }}</p>
+          <button
+            ref="deleteTriggerBtn"
+            class="danger-quiet-btn"
+            type="button"
+            @click="openDeleteModal"
+          >
+            {{ t('settings.delete.trigger') }}
+          </button>
+        </section>
+
+        <div v-if="showDelete" class="modal-backdrop" @click.self="closeDeleteModal">
+          <div
+            class="modal"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="t('settings.delete.dialogLabel')"
+            @keydown="onModalKeydown"
+          >
+            <h3>{{ t('settings.delete.dialogTitle') }}</h3>
+            <p class="muted">
+              {{
+                auth.user?.has_password
+                  ? t('settings.delete.bodyPassword')
+                  : t('settings.delete.bodyEmail')
+              }}
+            </p>
+            <form class="form-col" novalidate @submit.prevent="confirmDelete">
+              <label v-if="auth.user?.has_password" class="field">
+                <span>{{ t('auth.password') }}</span>
+                <input
+                  ref="deleteInputEl"
+                  v-model="deleteConfirm"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  :aria-invalid="deleteInvalid ? 'true' : undefined"
+                  :aria-describedby="deleteInvalid ? 'delete-error' : undefined"
+                />
+              </label>
+              <label v-else class="field">
+                <span>{{ t('settings.profile.email') }}</span>
+                <input
+                  ref="deleteInputEl"
+                  v-model="deleteConfirm"
+                  type="email"
+                  required
+                  :aria-invalid="deleteInvalid ? 'true' : undefined"
+                  :aria-describedby="deleteInvalid ? 'delete-error' : undefined"
+                />
+              </label>
+              <p v-if="deleteError" id="delete-error" class="error-box" role="alert">
+                {{ deleteError }}
+              </p>
+              <div class="modal-actions">
+                <button
+                  ref="cancelBtnEl"
+                  class="ghost-btn"
+                  type="button"
+                  :disabled="deleting"
+                  @click="closeDeleteModal"
+                >
+                  {{ t('common.cancel') }}
+                </button>
+                <button ref="confirmBtnEl" class="danger-btn" type="submit" :disabled="deleting">
+                  {{ deleting ? t('settings.delete.deleting') : t('settings.delete.confirm') }}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </AppRailLayout>
   </div>
 </template>
 
@@ -197,6 +199,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Sun, Moon } from 'lucide-vue-next'
 import AppTopbar from '../components/AppTopbar.vue'
+import AppRailLayout from '../components/AppRailLayout.vue'
 import { auth } from '../utils/authStore.js'
 import { updateProfile, changePassword, deleteAccount } from '../utils/authApi.js'
 import { errorMessage } from '../utils/errorMessage.js'
@@ -374,9 +377,10 @@ async function confirmDelete() {
 
 <style scoped>
 .settings {
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background-color: var(--color-bg);
 }
 

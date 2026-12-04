@@ -21,6 +21,7 @@
       @rename="(id, title) => $emit('rename', id, title)"
       @delete="$emit('delete', $event)"
     />
+    <AccountBar variant="sidebar" />
   </div>
 </template>
 
@@ -29,6 +30,7 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, Search } from 'lucide-vue-next'
 import ConversationList from './ConversationList.vue'
+import AccountBar from './AccountBar.vue'
 import { filterConversations, groupConversationsByDate } from '../utils/conversationOps.js'
 
 const props = defineProps({

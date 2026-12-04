@@ -1,14 +1,18 @@
 <template>
-  <div ref="rootEl" class="user-menu">
+  <!-- The account: the user's initials (with the name beside them where there is
+       room) at the foot of the left column. Its menu opens upward from a sidebar
+       and to the side of the narrow rail. -->
+  <div ref="rootEl" :class="['user-menu', { 'opens-beside': !showName }]">
     <button
       type="button"
-      class="avatar-btn"
+      :class="['avatar-btn', { 'with-name': showName }]"
       :aria-expanded="open ? 'true' : 'false'"
       aria-haspopup="menu"
-      :aria-label="t('chat.menu.label')"
+      :aria-label="buttonLabel"
       @click="open = !open"
     >
-      {{ initials }}
+      <span class="avatar" aria-hidden="true">{{ initials }}</span>
+      <span v-if="showName" class="avatar-name" aria-hidden="true">{{ shownName }}</span>
     </button>
     <div v-if="open" class="menu" role="menu">
       <div class="menu-head">
@@ -42,10 +46,18 @@ import { Settings, Shield, LogOut } from 'lucide-vue-next'
 import { auth, doLogout } from '../utils/authStore.js'
 import { userInitials } from '../utils/userDisplay.js'
 
+defineProps({
+  // The user's name beside the initials (a sidebar has the room, the rail does not).
+  showName: { type: Boolean, default: false },
+})
+
 const { t, locale } = useI18n()
 const open = ref(false)
 const rootEl = ref(null)
 const initials = computed(() => userInitials(auth.user, locale.value))
+const shownName = computed(() => auth.user?.name || auth.user?.email || t('chat.menu.account'))
+// The button's name starts with what it shows, so it can be asked for by voice.
+const buttonLabel = computed(() => `${shownName.value}, ${t('chat.menu.label')}`)
 
 const router = useRouter()
 async function logout() {
@@ -75,32 +87,76 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
+/* The button is a 36px target around the 28px initials; with the name it is a
+   row as wide as its place allows. */
 .avatar-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.avatar-btn.with-name {
+  width: 100%;
+  padding-right: var(--space-3);
+}
+
+.avatar-btn:hover,
+.avatar-btn[aria-expanded='true'] {
+  background-color: var(--color-surface-container);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
   width: 28px;
   height: 28px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-full);
   background-color: var(--color-surface-container-high);
   color: var(--color-text-secondary);
   font-family: var(--font-display);
   font-size: 11px;
   font-weight: 700;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    color 0.2s,
-    border-color 0.2s;
+  transition: color 0.15s;
 }
 
-.avatar-btn:hover {
+.avatar-btn:hover .avatar,
+.avatar-btn[aria-expanded='true'] .avatar {
   color: var(--color-accent);
-  border-color: var(--color-outline);
+}
+
+.avatar-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Upward from the bottom-left corner; beside the rail, where the language button
+   sits right above. On a phone the rail lies along the bottom, so upward again. */
+@media (min-width: 641px) {
+  .opens-beside .menu {
+    left: calc(100% + 18px);
+    bottom: 0;
+  }
 }
 
 .menu {
   position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
+  left: 0;
+  bottom: calc(100% + 6px);
   min-width: 200px;
   padding: var(--space-1);
   background-color: var(--color-surface);

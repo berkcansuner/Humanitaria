@@ -73,6 +73,7 @@
           </ul>
           <p v-else class="form-hint">{{ t('reports.saved.empty') }}</p>
         </div>
+        <AccountBar variant="sidebar" />
       </aside>
 
       <main ref="viewer" class="report-main" @click="onCiteClick">
@@ -311,6 +312,7 @@ import {
   RotateCcw,
 } from 'lucide-vue-next'
 import AppTopbar from '../components/AppTopbar.vue'
+import AccountBar from '../components/AccountBar.vue'
 import SourceList from '../components/SourceList.vue'
 import UndoToast from '../components/UndoToast.vue'
 import CitePreview from '../components/CitePreview.vue'
