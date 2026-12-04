@@ -269,6 +269,15 @@ def test_the_outlook_reports_only_what_the_documents_project():
     assert "the executive summary and the outlook included" in low
 
 
+def test_a_single_sector_situation_report_keeps_the_framing_figures():
+    # A Yemen Health situation report left out the 382,306 displaced since August, and a
+    # Haiti Protection one the October displacement, though both were in its context.
+    from rag.chain import _REPORT_SYSTEM_PROMPT
+    low = _REPORT_SYSTEM_PROMPT.lower()
+    assert "a single-sector report still states" in low
+    assert "the total displaced and new displacement in the period" in low
+
+
 def test_needs_recommendations_cite_the_gap_they_answer():
     # One needs assessment gave four recommendations without a single citation.
     from rag.chain import _NEEDS_ASSESSMENT_SYSTEM_PROMPT
