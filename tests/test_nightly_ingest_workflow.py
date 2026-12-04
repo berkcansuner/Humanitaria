@@ -45,3 +45,14 @@ def test_token_comes_from_secret_and_is_never_echoed():
     for line in text.splitlines():
         if "echo" in line:
             assert "$INGEST_TRIGGER_TOKEN" not in line
+
+
+def test_a_full_database_fails_the_run_without_retrying():
+    # 507 = the app refused to start an ingest at its size limit. The run must fail
+    # (GitHub mails the owner) at once, not sit in the 5xx retry loop first.
+    text = WORKFLOW.read_text(encoding="utf-8")
+    lines = [line.strip() for line in text.splitlines()]
+    full = next(i for i, line in enumerate(lines) if line.startswith("507)"))
+    retry = next(i for i, line in enumerate(lines) if line.startswith("429|5*|000)"))
+    assert full < retry
+    assert "exit 1" in lines[full] and "sleep" not in lines[full]

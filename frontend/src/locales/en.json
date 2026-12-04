@@ -573,7 +573,10 @@
       "chunks": "Indexed chunks",
       "unavailable": "unavailable",
       "dbUnavailable": "Database unavailable",
-      "documents": "{n} document | {n} documents"
+      "documents": "{n} document | {n} documents",
+      "database": "Database size",
+      "databaseValue": "{size} MB of {quota} MB",
+      "databaseNote": "Ingest stops at {stop} MB"
     },
     "run": {
       "title": "Run ingest",

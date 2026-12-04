@@ -45,7 +45,7 @@ class TestScheduledIngest:
             assert call_kwargs.get("date_from") == "2026-04-01"
 
     def test_scheduled_ingest_passes_endpoints_from_settings(self, tmp_path):
-        settings = MagicMock()
+        settings = MagicMock(DB_QUOTA_MB=500, INGEST_STOP_DB_MB=460)
         settings.INGEST_ENDPOINTS = "reports,disasters"
         with patch("ingestion.scheduler.run_pipeline") as mock_pipeline, \
              patch("ingestion.analytics.apply_retention"), \

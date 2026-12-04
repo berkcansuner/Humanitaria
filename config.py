@@ -180,6 +180,13 @@ class Settings(BaseSettings):
     # only the newest RETENTION_PER_COUNTRY_CAP docs (0 = no per-country cap).
     RETENTION_DAYS: int = 0
     RETENTION_PER_COUNTRY_CAP: int = 0
+    # Database size guard (Postgres only). The hosting plan turns the database read-only
+    # past its quota (Supabase free: 500 MB over every database of the cluster), and
+    # then chats and reports can no longer be saved either. An ingest does not start
+    # once the size has reached INGEST_STOP_DB_MB (0 = no guard); DB_QUOTA_MB is the
+    # quota the admin panel shows the size against.
+    DB_QUOTA_MB: int = 500
+    INGEST_STOP_DB_MB: int = 460
     # Shared secret for the automation trigger POST /admin/ingest/cron (empty = endpoint
     # disabled). Set in prod env; the GitHub Actions nightly-ingest workflow sends it as X-Cron-Token.
     INGEST_TRIGGER_TOKEN: str = ""

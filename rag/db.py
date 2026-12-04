@@ -16,6 +16,7 @@ DDL-per-request anti-pattern on Postgres.
 """
 import logging
 from contextlib import contextmanager
+from typing import Optional
 
 from sqlalchemy import (
     Column,
@@ -27,6 +28,7 @@ from sqlalchemy import (
     Text,
     create_engine,
     event,
+    text,
 )
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError
@@ -331,3 +333,15 @@ def connect():
     """One transaction per store call: commits on success, rolls back on error."""
     with get_engine().begin() as conn:
         yield conn
+
+
+def database_size_mb() -> Optional[float]:
+    """Megabytes the hosting plan's quota counts: every database of the cluster
+    (Supabase adds the two template databases to ours), as its own usage report
+    does. None on SQLite, which has no quota to watch."""
+    engine = get_engine()
+    if engine.dialect.name != "postgresql":
+        return None
+    with engine.connect() as conn:
+        size = conn.execute(text("SELECT sum(pg_database_size(datname)) FROM pg_database")).scalar_one()
+    return float(size) / 1048576

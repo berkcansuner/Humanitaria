@@ -573,7 +573,10 @@
       "chunks": "Dizindeki parçalar",
       "unavailable": "ulaşılamıyor",
       "dbUnavailable": "Veritabanına ulaşılamıyor",
-      "documents": "{n} belge | {n} belge"
+      "documents": "{n} belge | {n} belge",
+      "database": "Veritabanı boyutu",
+      "databaseValue": "{size} MB / {quota} MB",
+      "databaseNote": "Veri alımı {stop} MB'ta durur"
     },
     "run": {
       "title": "Veri alımını çalıştır",

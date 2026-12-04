@@ -257,3 +257,23 @@ def test_admin_users_pagination_params_validated(client):
     with patch("api.routes.auth.get_settings", return_value=_admin_settings("test@example.com")):
         assert client.get("/admin/users", params={"limit": 500}).status_code == 422
         assert client.get("/admin/users", params={"offset": -1}).status_code == 422
+
+
+# --- database size guard ------------------------------------------------------
+
+def test_status_reports_the_database_size(client):
+    mock_store = MagicMock()
+    mock_store.counts.return_value = {"chunks": 120, "documents": 40}
+    size = {"size_mb": 396.2, "quota_mb": 500, "ingest_stop_mb": 460}
+    with patch("api.routes.auth.get_settings", return_value=_admin_settings("test@example.com")),          patch("api.routes.admin.get_store", return_value=mock_store),          patch("api.routes.admin.runner.database_size", return_value=size):
+        r = client.get("/admin/ingest/status")
+    assert r.status_code == 200
+    assert r.json()["database"] == size
+
+
+def test_cron_answers_507_and_starts_nothing_when_the_database_is_full(client):
+    with patch("api.routes.admin.get_settings", return_value=_cron_settings("secret")),          patch("api.routes.admin.runner.size_block", return_value="Ingest did not start: full"),          patch("api.routes.admin.runner.run_ingest_once") as mock_run:
+        r = client.post("/admin/ingest/cron", headers={"X-Cron-Token": "secret"})
+    assert r.status_code == 507
+    assert r.json() == {"status": "database-full", "detail": "Ingest did not start: full"}
+    mock_run.assert_not_called()
