@@ -19,6 +19,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from xhtml2pdf import pisa
 
 from rag.citations import sort_citation_runs
+from rag.country_names import country_label
 
 logger = logging.getLogger(__name__)
 
@@ -275,7 +276,7 @@ def render_report_pdf(report: dict) -> bytes:
     language = _language(report)
     labels = _LABELS[language]
     widths = labels["widths"]
-    country = html.escape(str(report.get("country") or ""))
+    country = html.escape(country_label(str(report.get("country") or ""), language))
     sector = html.escape(_sector(report.get("theme"), language))
     date_from = _day(report.get("date_from") or "…", language)
     date_to = _day(report.get("date_to") or "…", language)
