@@ -67,15 +67,14 @@
         </table>
       </div>
 
-      <div v-if="pageCount > 1" class="users-pager">
-        <button class="pager-btn" :disabled="offset === 0" @click="prevPage">
-          {{ t('admin.pager.prev') }}
-        </button>
-        <span class="pager-info">{{ t('admin.pager.page', { page, total: pageCount }) }}</span>
-        <button class="pager-btn" :disabled="page >= pageCount" @click="nextPage">
-          {{ t('admin.pager.next') }}
-        </button>
-      </div>
+      <ListPager
+        v-if="total > PAGE_SIZES[0]"
+        :page="page"
+        :page-count="pageCount"
+        :page-size="pageSize"
+        @update:page="goToPage"
+        @update:page-size="setPageSize"
+      />
     </template>
   </section>
 </template>
@@ -83,22 +82,23 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ListPager from './ListPager.vue'
 import { listUsers } from '../utils/adminApi.js'
+import { PAGE_SIZES } from '../utils/pageWindow.js'
 import { isoDate } from '../utils/isoDate.js'
 
 const { t, n } = useI18n()
-const PAGE_SIZE = 50
-
 const items = ref([])
 const total = ref(0)
 const offset = ref(0)
+const pageSize = ref(50)
 const query = ref('')
 const loading = ref(false)
 const error = ref(false)
 let searchTimer = null
 
-const page = computed(() => Math.floor(offset.value / PAGE_SIZE) + 1)
-const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+const page = computed(() => Math.floor(offset.value / pageSize.value) + 1)
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
 function formatNumber(value) {
   return typeof value === 'number' ? n(value, 'integer') : '—'
@@ -108,7 +108,11 @@ async function load() {
   loading.value = true
   error.value = false
   try {
-    const data = await listUsers({ q: query.value.trim(), offset: offset.value, limit: PAGE_SIZE })
+    const data = await listUsers({
+      q: query.value.trim(),
+      offset: offset.value,
+      limit: pageSize.value,
+    })
     items.value = data.users
     total.value = data.total
   } catch {
@@ -126,13 +130,15 @@ function onSearchInput() {
   }, 300)
 }
 
-function prevPage() {
-  offset.value = Math.max(0, offset.value - PAGE_SIZE)
+function goToPage(target) {
+  offset.value = (target - 1) * pageSize.value
   load()
 }
 
-function nextPage() {
-  offset.value = offset.value + PAGE_SIZE
+// A new page size keeps the row that was first on screen in the page shown.
+function setPageSize(size) {
+  offset.value = Math.floor(offset.value / size) * size
+  pageSize.value = size
   load()
 }
 
@@ -242,37 +248,6 @@ onUnmounted(() => clearTimeout(searchTimer))
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.users-pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.pager-btn {
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-text);
-  background-color: var(--color-surface-container-high);
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.pager-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.pager-info {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
 }
 
 .error-box {

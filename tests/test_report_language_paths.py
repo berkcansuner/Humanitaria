@@ -88,3 +88,27 @@ class TestPdfLabels:
         tr = json.loads((locales / "tr.json").read_text(encoding="utf-8"))["reports"]["sectors"]
         assert sorted(en.values()) == sorted(THEMES)
         assert {theme: tr[key] for key, theme in en.items()} == _SECTORS_TR
+
+
+class TestPdfCountryName:
+    def test_a_turkish_report_names_its_country_in_turkish(self):
+        text = _pdf_text(_report("tr", country="Syrian Arab Republic"))
+        assert "Suriye" in text
+        assert "Syrian Arab Republic" not in text
+
+    def test_an_english_report_keeps_reliefwebs_name_and_writes_palestine(self):
+        assert "Syrian Arab Republic" in _pdf_text(_report("en", country="Syrian Arab Republic"))
+        text = _pdf_text(_report("en", country="occupied Palestinian territory"))
+        assert "Palestine" in text and "occupied Palestinian territory" not in text
+
+    def test_a_country_with_no_turkish_name_is_printed_as_it_is(self):
+        assert "Atlantis" in _pdf_text(_report("tr", country="Atlantis"))
+
+    def test_the_server_and_the_interface_share_one_list_of_turkish_names(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        server = json.loads((root / "rag" / "country_names.tr.json").read_text(encoding="utf-8"))
+        interface = json.loads(
+            (root / "frontend" / "src" / "locales" / "countries.tr.json").read_text(encoding="utf-8"))
+        assert server == interface

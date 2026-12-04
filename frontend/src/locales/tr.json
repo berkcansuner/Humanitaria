@@ -638,7 +638,6 @@
     "pager": {
       "prev": "Önceki",
       "next": "Sonraki",
-      "page": "Sayfa {page} / {total}",
       "label": "Sayfalar",
       "pageN": "Sayfa {n}",
       "perPage": "Sayfa başına",
