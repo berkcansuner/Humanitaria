@@ -10,9 +10,10 @@ import logging
 
 import anyio
 import re
+import unicodedata
 from collections import defaultdict
 from datetime import date
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import numpy as np
 from langchain_core.documents import Document
@@ -254,6 +255,17 @@ _REPORT_POOL_CHUNKS = 256      # dense chunks under the filters; all their docum
 _RERANK_MAX_DOCS = 100         # documents per rerank request
 _W_RELEVANCE, _W_RECENCY, _W_ORIGINATOR = 0.6, 0.2, 0.2
 _PER_SOURCE_CAP = 2
+# A report on one sector leans on that sector's lead agencies, so it takes more from
+# each (eval 2026-12-04: at two per organisation Yemen Health left out WHO's funding-gap
+# release, Haiti Protection OCHA's response dashboard). Widening the cap for all-sector
+# reports instead let regional round-ups crowd a Myanmar report, so those keep two.
+_SECTOR_PER_SOURCE_CAP = 4
+_PER_SERIES_CAP = 2            # issues of one periodical (sitrep #14, #13, ...)
+_SERIES_WORDS = 5
+_MONTH_NAMES = re.compile(
+    r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december"
+    r"|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
+    r"|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b")
 # Organisations that produce the figures humanitarian reports rely on.
 ORIGINATORS = frozenset({
     "UN Office for the Coordination of Humanitarian Affairs", "International Organization for Migration",
@@ -287,10 +299,20 @@ def _cap_keeping_newest_originators(docs: List[Document], limit: int) -> List[Do
     return [d for i, d in enumerate(docs) if i in keep]
 
 
+def _series(doc: Document) -> Optional[Tuple[str, Tuple[str, ...]]]:
+    """What makes two documents issues of one periodical: the same organisation and a
+    title that opens with the same words once numbers and month names are dropped
+    ('WFP Sudan Country Brief - November 2026' / '... - October 2026'). None without a title."""
+    title = unicodedata.normalize("NFKD", (doc.metadata.get("title") or "").lower())
+    words = re.findall(r"[a-z]+", _MONTH_NAMES.sub(" ", "".join(c for c in title if not unicodedata.combining(c))))
+    return (doc.metadata.get("source") or "", tuple(words[:_SERIES_WORDS])) if words else None
+
+
 def _rank_for_report(docs: List[Document], date_from: Optional[str], date_to: Optional[str],
-                     top_k: int) -> List[Document]:
+                     top_k: int, per_source: int = _PER_SOURCE_CAP) -> List[Document]:
     """Order reranked documents by relevance, recency within the report window and
-    originator source; at most _PER_SOURCE_CAP per organisation while others remain."""
+    originator source; at most *per_source* per organisation and _PER_SERIES_CAP issues
+    of one periodical while others remain."""
     dates = [_doc_date(d) for d in docs]
     known = [d for d in dates if d]
     start = date.fromisoformat(date_from) if date_from else (min(known) if known else date.today())
@@ -311,11 +333,12 @@ def _rank_for_report(docs: List[Document], date_from: Optional[str], date_to: Op
                 + _W_ORIGINATOR * (d.metadata.get("source") in ORIGINATORS))
 
     order = sorted(range(len(docs)), key=score, reverse=True)
-    picked, skipped, per_source = [], [], defaultdict(int)
+    picked, skipped, taken = [], [], defaultdict(int)
     for i in order:
-        source = docs[i].metadata.get("source")
-        if per_source[source] < _PER_SOURCE_CAP:
-            per_source[source] += 1
+        source, series = docs[i].metadata.get("source"), _series(docs[i])
+        if taken[source] < per_source and (series is None or taken[series] < _PER_SERIES_CAP):
+            taken[source] += 1
+            taken[series] += 1
             picked.append(i)
         else:
             skipped.append(i)
@@ -410,7 +433,8 @@ async def retrieve_for_report(country: str, theme: Optional[str],
     docs = _cap_keeping_newest_originators(_collapse_near_duplicates(dedupe_by_document(docs)),
                                            _RERANK_MAX_DOCS)
     docs = await anyio.to_thread.run_sync(rerank_by_relevance, query, docs, len(docs))  # blocking Pinecone call
-    docs = _rank_for_report(docs, date_from, date_to, top_k)
+    docs = _rank_for_report(docs, date_from, date_to, top_k,
+                            per_source=_SECTOR_PER_SOURCE_CAP if theme else _PER_SOURCE_CAP)
     return await anyio.to_thread.run_sync(_with_document_text, docs)   # blocking database call
 
 
