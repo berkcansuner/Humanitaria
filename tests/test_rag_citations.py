@@ -6,6 +6,7 @@ from rag.citations import (
     _cap_citation_runs,
     normalize_citations,
     normalize_table_delimiters,
+    spell_out_millions,
 )
 
 
@@ -161,3 +162,22 @@ class TestSortCitationRuns:
         assert sort_citation_runs("lean season [5] [2].") == "lean season [2] [5]."
         assert sort_citation_runs("a [5][3] [2] b") == "a [2][3] [5] b"
         assert sort_citation_runs("a [3] [1] [3] b") == "a [1] [3] b"
+
+
+class TestSpellOutMillions:
+    # A Myanmar table kept a source's "Over 4M people" and "At least 10.1M people" in two
+    # runs, the second with a prompt rule that named '4M' as its example.
+    def test_english_report(self):
+        row = "| Internally displaced persons | Over 4M people [4] | 26 October 2026 |"
+        assert spell_out_millions(row, "en") == (
+            "| Internally displaced persons | Over 4 million people [4] | 26 October 2026 |")
+        assert spell_out_millions("At least 10.1M people", "en") == "At least 10.1 million people"
+
+    def test_turkish_report_takes_the_turkish_decimal_comma(self):
+        assert spell_out_millions("En az 10.1M kişi", "tr") == "En az 10,1 milyon kişi"
+        assert spell_out_millions("US$ 2,7M", "en") == "US$ 2.7 million"
+
+    def test_leaves_everything_else_alone(self):
+        for text in ("M23 fighters", "4 MT of supplies", "1,200MT", "COVID-19", "H5N1",
+                     "4.5 million people [3]", "a 5 Mw earthquake", "1,200M"):
+            assert spell_out_millions(text, "en") == text

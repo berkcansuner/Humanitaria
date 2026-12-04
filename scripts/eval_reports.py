@@ -113,7 +113,7 @@ def packets(force: bool) -> None:
 def generate(only: list[str], force: bool) -> None:
     from rag.rag_context import _build_context_and_sources
     from rag.chain import build_report_chain
-    from rag.citations import normalize_citations, normalize_table_delimiters
+    from rag.citations import normalize_citations, normalize_table_delimiters, spell_out_millions
     from rag.report_service import build_report_directive
 
     out = OUT / "reports"
@@ -141,7 +141,7 @@ def generate(only: list[str], force: bool) -> None:
             seconds = round(time.perf_counter() - t0, 1)
             clean, sources = normalize_citations(
                 raw, source_dicts, keep_uncited=rtype == "indicator_monitoring")
-            clean = normalize_table_delimiters(clean)
+            clean = spell_out_millions(normalize_table_delimiters(clean), lang)
             path.write_text(json.dumps({
                 "scenario": sid, "packet": pid, "language": lang, "type": rtype,
                 "docs_in_context": len(docs), "seconds": seconds, "error": error,

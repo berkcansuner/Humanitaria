@@ -269,6 +269,15 @@ def test_the_outlook_reports_only_what_the_documents_project():
     assert "the executive summary and the outlook included" in low
 
 
+def test_a_single_sector_situation_report_keeps_the_framing_figures():
+    # A Yemen Health situation report left out the 382,306 displaced since August, and a
+    # Haiti Protection one the October displacement, though both were in its context.
+    from rag.chain import _REPORT_SYSTEM_PROMPT
+    low = _REPORT_SYSTEM_PROMPT.lower()
+    assert "a single-sector report still states" in low
+    assert "the total displaced and new displacement in the period" in low
+
+
 def test_needs_recommendations_cite_the_gap_they_answer():
     # One needs assessment gave four recommendations without a single citation.
     from rag.chain import _NEEDS_ASSESSMENT_SYSTEM_PROMPT
@@ -297,3 +306,37 @@ def test_a_sector_report_keeps_the_indicator_table_to_its_sector():
     assert "keep the table to that sector's indicators" in low
     assert "leave other sectors' figures out" in low
     assert "an all-sectors report covers every group" in low
+
+
+def test_every_report_prompt_carries_the_second_round_of_faithfulness_rules():
+    # Left over after the second judged round (2026-12-04): "food assistance partners
+    # reached 349,000" for WFP's own figure, a weekly share written as the share of a
+    # whole period, "no fuel reaches the city" where fuel had arrived, a total the
+    # model added up itself, a regional note's general remarks written as one country's.
+    from rag.chain import _REPORT_PROMPTS
+    for report_type, prompt in _REPORT_PROMPTS.items():
+        low = prompt.lower()
+        assert "make the organisation that reports a figure its subject" in low, report_type
+        assert "keeps the base and the window it was measured over" in low, report_type
+        assert "carries its start and its cut-off date" in low, report_type
+        assert "the date of the event a figure describes" in low, report_type
+        assert "says exactly that about exactly that item" in low, report_type
+        assert "do no arithmetic of your own" in low, report_type
+        assert "regional or multi-country document's general statements" in low, report_type
+        # The first check of these rules: a Burkina report still wrote an eight-country
+        # review's remarks without saying so, and tables copied '8034', '22 800', '4M'.
+        assert "say what it covers" in low, report_type
+        assert "their grouping and unit words follow the report's language" in low, report_type
+
+
+def test_the_indicator_table_has_a_ceiling_and_says_what_stays():
+    # With every group and no ceiling the tables ran to 34-68 rows and one report took
+    # 136 s of a 240 s limit.
+    from rag.chain import _INDICATOR_SYSTEM_PROMPT
+    low = _INDICATOR_SYSTEM_PROMPT.lower()
+    assert "in at most 30 rows" in low
+    assert "widest scope" in low and "latest reference date" in low
+    assert "is incomplete" not in low
+    assert "a cumulative value is dated by its span" in low
+    assert "followed by '(published)'" in low
+    assert "a press release's dateline is a publication date" in low

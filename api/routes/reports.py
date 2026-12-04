@@ -24,7 +24,7 @@ from rag import report_images
 from rag import reports as report_store
 from rag.chain import build_report_chain
 from rag.rag_context import _build_context_and_sources
-from rag.citations import normalize_citations, normalize_table_delimiters
+from rag.citations import normalize_citations, normalize_table_delimiters, spell_out_millions
 from rag.report_pdf import render_report_pdf
 from rag.report_service import (
     build_report_directive, country_counts, report_title, retrieve_for_report, sector_counts,
@@ -278,6 +278,7 @@ async def report_stream(request: Request, req: ReportRequest, user: dict = Depen
             # Repair over-padded Markdown table delimiter rows (indicator reports) so the
             # web renderer parses the table instead of showing a <br>-joined paragraph.
             clean_content = normalize_table_delimiters(clean_content)
+            clean_content = spell_out_millions(clean_content, req.language)
 
             cover_image = None
             section_images = []

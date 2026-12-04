@@ -133,6 +133,26 @@ def normalize_table_delimiters(text: str) -> str:
     return "\n".join(lines)
 
 
+# "4M", "10.1M": a number, at most two decimals, and a capital M that ends the word.
+_MILLIONS_RE = re.compile(r"(?<![\w.,])(\d+)(?:[.,](\d{1,2}))?M\b")
+_MILLION_WORD = {"tr": "milyon", "en": "million"}
+
+
+def spell_out_millions(text: str, language: str) -> str:
+    """Write a source's abbreviated millions ('Over 4M people', '10.1M') in the report's
+    language: '4 million', '10.1 million', '10,1 milyon'. The digits are kept. The
+    report prompts ask for this and the model still copied the abbreviation, so the
+    notation is settled here."""
+    word = _MILLION_WORD.get(language, "million")
+    mark = "," if language == "tr" else "."
+
+    def _spell(m: "re.Match") -> str:
+        whole, decimals = m.group(1), m.group(2)
+        return f"{whole}{mark + decimals if decimals else ''} {word}"
+
+    return _MILLIONS_RE.sub(_spell, text)
+
+
 def normalize_citations(content: str, sources, keep_uncited: bool = False):
     """Expand grouped citations, keep only cited + valid sources, and renumber the [n]
     markers and the source list to a contiguous 1..N by first appearance.
