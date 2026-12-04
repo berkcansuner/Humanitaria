@@ -271,7 +271,6 @@
     }
   },
   "reports": {
-    "topbar": "M&E Reports",
     "newReport": "New report",
     "docTitle": "{heading} · {type} · Humanitaria",
     "form": {

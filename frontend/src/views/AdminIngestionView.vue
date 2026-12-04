@@ -1,6 +1,6 @@
 <template>
   <div class="admin">
-    <AppTopbar :context="t('titles.admin')" />
+    <AppTopbar />
 
     <main class="content">
       <div v-if="forbidden" class="card error-card" role="alert">

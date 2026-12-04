@@ -271,7 +271,6 @@
     }
   },
   "reports": {
-    "topbar": "M&E raporları",
     "newReport": "Yeni rapor",
     "docTitle": "{heading} · {type} · Humanitaria",
     "form": {
